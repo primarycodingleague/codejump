@@ -228,7 +228,7 @@ export const TOPICS = [
   // Help & safety
   { id: 'safety', group: 4, title: 'Saving, sharing & safety', legacy: ['Saving, sharing'] },
   { id: 'a11y', group: 4, title: 'Accessibility', legacy: ['Accessibility'] },
-  { id: 'ipad', group: 4, title: 'iPads without Wi-Fi', legacy: ['iPads without Wi-Fi'] },
+  { id: 'ipad', group: 4, title: 'Tablets and Macs without Wi-Fi', legacy: ['Tablets and Macs without Wi-Fi'] },
   { id: 'trouble', group: 4, title: 'Troubleshooting', legacy: ['Troubleshooting'] },
   { id: 'curriculum', group: 4, title: 'Curriculum links', legacy: ['Curriculum links'] }
 ];

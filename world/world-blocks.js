@@ -172,6 +172,10 @@ function blockDefs() {
     def('w3_on_ground', C.sensing, [['%1 on the ground?', [OBJ('A', 'player')]]], { output: 'Boolean' }),
     def('w3_key_down', C.sensing, [['key %1 pressed?', [{ type: 'field_dropdown', name: 'KEY', options: [['any', 'any'], ...KEY_OPTS()] }]]], { output: 'Boolean' }),
     def('w3_timer', C.sensing, [['timer', []]], { output: 'Number' }),
+    def('w3_show_timer', C.sensing, [['show timer on the screen', []]], S({ tooltip: 'Show the timer on the world. Drag it to move it; tap it to make it big.' }, stmt)),
+    def('w3_hide_timer', C.sensing, [['hide timer', []]], stmt),
+    def('w3_show_var', '#ff8c1a', [['show variable %1', [{ type: 'field_variable', name: 'VAR', variable: 'score' }]]], S({ tooltip: 'Show this variable on the world, like Score or Lives. Drag it to move it; tap it to make it big.' }, stmt)),
+    def('w3_hide_var', '#ff8c1a', [['hide variable %1', [{ type: 'field_variable', name: 'VAR', variable: 'score' }]]], S({ tooltip: 'Take this variable off the world.' }, stmt)),
     def('w3_reset_timer', C.sensing, [['reset timer', []]], stmt),
 
     // ── Operators (the rest are Blockly's own) ──
@@ -288,6 +292,11 @@ function defineGenerators(Blockly, gen, Order) {
   F.w3_key_down = b => [`keyDown(${gen.quote_(b.getFieldValue('KEY'))})`, CALL];
   F.w3_timer = () => ['timer()', CALL];
   F.w3_reset_timer = () => 'resetTimer();\n';
+  F.w3_show_timer = () => "showVar('#timer');\n";
+  F.w3_hide_timer = () => "hideVar('#timer');\n";
+  const vname = b => { const f = b.getField('VAR'), x = f && f.getVariable && f.getVariable(); return gen.quote_(x ? x.name : ''); };
+  F.w3_show_var = b => `showVar(${vname(b)});\n`;
+  F.w3_hide_var = b => `hideVar(${vname(b)});\n`;
   F.w3_random = b => [`random(${val(b, 'A')}, ${val(b, 'B')})`, CALL];
 }
 
@@ -302,6 +311,8 @@ export function compile(Blockly, gen, ws) {
   const vars = ws.getAllVariables ? ws.getAllVariables() : ws.getVariableMap().getAllVariables();
   const named = vars.filter(x => !x.type).map(x => gen.quote_(x.name) + ': ' + gen.nameDB_.getName(x.getId(), Blockly.Names.NameType.VARIABLE));
   if (named.length) code += `__vars(() => ({ ${named.join(', ')} }));\n`;
+  // values from the last run carry on (a high score lasts), before any "when Run is clicked" starts
+  for (const x of vars.filter(x => !x.type)) { const id = gen.nameDB_.getName(x.getId(), Blockly.Names.NameType.VARIABLE), q = gen.quote_(x.name); code += `${id} = __kept(${q}) !== undefined ? __kept(${q}) : 0;\n`; } // a new variable starts at 0, as in Scratch
   code = gen.finish(code);
   gen.nameDB_ && gen.nameDB_.reset && gen.nameDB_.reset();
   return code;
@@ -346,7 +357,7 @@ export function toolbox() {
       cat('Camera', C.camera, [tb('w3_follow'), tb('w3_camera_view'), tb('w3_camera_zoom'), tb('w3_camera_look'), tb('w3_camera_free')]),
       cat('Control', C.control, [tb('w3_wait'), tb('controls_repeat_ext'), tb('w3_forever'), { kind: 'block', type: 'controls_if' },
         { kind: 'block', type: 'controls_if', extraState: { hasElse: true } }, { kind: 'block', type: 'controls_whileUntil' }, tb('w3_stop')]),
-      cat('Sensing', C.sensing, [tb('w3_position'), tb('w3_distance'), tb('w3_touching'), tb('w3_on_ground'), tb('w3_key_down'), tb('w3_timer'), tb('w3_reset_timer')]),
+      cat('Sensing', C.sensing, [tb('w3_position'), tb('w3_distance'), tb('w3_touching'), tb('w3_on_ground'), tb('w3_key_down'), tb('w3_timer'), tb('w3_reset_timer'), tb('w3_show_timer'), tb('w3_hide_timer')]),
       cat('Operators', C.ops, [
         { kind: 'block', type: 'math_arithmetic', inputs: { A: { shadow: { type: 'math_number', fields: { NUM: 1 } } }, B: { shadow: { type: 'math_number', fields: { NUM: 1 } } } } },
         tb('w3_random'),
@@ -357,7 +368,7 @@ export function toolbox() {
         { kind: 'block', type: 'math_number' }, { kind: 'block', type: 'text' },
         { kind: 'block', type: 'text_join', extraState: { itemCount: 2 } }, { kind: 'block', type: 'colour_picker' }, { kind: 'block', type: 'colour_random' }
       ]),
-      { kind: 'category', name: 'Variables', colour: '#ff8c1a', custom: 'VARIABLE' }
+      { kind: 'category', name: 'Variables', colour: '#ff8c1a', custom: 'W3_VARIABLE' }
     ]
   };
 }

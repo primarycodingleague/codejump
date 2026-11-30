@@ -1396,6 +1396,20 @@ target" aim at it). Moved here from the Coding Hubs site, where it began as a pr
 - **Starters** (in critter-core.js STARTERS, tuned headlessly): Scuttler (sprawling IK-path walker, completes a full Lap),
   Crab (fast on the flat, can't steer), Wriggler, Hopper (~1.3 m High Jump).
 
+## 3D World: variables on the screen + full screen (1 Dec 2026, branch `claude/world-hud`) — Charlie: "show multiple variables on the screen at once… move them around like Scratch… a timer… score… high score… lives… a full screen button for demonstrating, and so children can play it"
+- **Blocks:** `w3_show_var` / `w3_hide_var` (field_variable, in the Variables flyout via the `W3_VARIABLE` toolbox callback = Blockly's own
+  variable blocks + these two for the newest variable) and `w3_show_timer` / `w3_hide_timer` (Sensing). Generated `showVar(name)` /
+  `hideVar(name)` with the variable's NAME; '#timer' = the timer. Runtime keeps `mons` (≤20), reports `onMonitors(names)`, cleared by
+  `reset()` (so the edit view's setup run shows them again); `world.timer()`, `world.monitors()`.
+- **Values carry on between runs (Scratch rule):** `stop()` of a real run snapshots `run.vars()` (numbers, booleans, strings ≤500 that
+  aren't an object's name) into `kept`; compile appends `x = __kept('x') !== undefined ? __kept('x') : 0;` for every variable (so a new
+  variable starts at 0, not undefined). `world.forget()` on loadProject. Park Designers tests unchanged (54/10 pass).
+- **App:** `#w3Mons` overlay, one `.w3-mon` per name (label + orange value chip; timer blue; `.big` = big number). Drag (pointer capture,
+  6 px before it counts), tap toggles big; positions `monPos` {name:{x,y (0–1 of the view), big}} saved as `project.monitors` (cleanMons).
+  New ones stack down the left (right when lesson goals are there). **Full screen** `#w3Full` (bar, right): requestFullscreen on
+  `#w3Wrap` (webkit too), else a fixed-position fill (`fakeFull`, Esc leaves); `.fs` shows `.w3-fsbar` (Run/Stop/Exit). WORLD_HELP
+  "Score & timer" tab, Teacher Guide paragraph. Tests: world.test.mjs (engine) + tests/world-hud.test.mjs (browser, 10).
+
 ## 3D World project type — `projectType==='3d'` — LIVE on main since 5 Oct 2026 (CJ_VERSION 2026.10.05; built on branch `claude/vibrant-cori-tho25y`, Flock XR-style)
 **Charlie launched it on 5 Oct 2026 before Flip Computing had answered about the animation clips' source (see Wave 2 note) — if
 they turn out to be Mixamo library motions, swap them for clips we may redistribute.** Oct 2026 the user chose "option 2": rebuild 3D World CodeJump's way as a lazy-loaded

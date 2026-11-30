@@ -76,6 +76,11 @@ export function createWorld(B, opts) {
   const loadAsset = opts.loadAsset || null;
   const sound = opts.sound || null;              // world-sound.js in the browser; none headlessly
   const onBanner = opts.onBanner || (() => {});  // the "show text on the screen" line
+  const onMonitors = opts.onMonitors || (() => {}); // the variables shown on the screen (names; '#timer' = the timer)
+  // the program's variables keep their values from one run to the next, as in Scratch (a high score lasts); numbers, words and true/false only
+  let kept = {};
+  const mons = new Map();
+  const monList = () => [...mons.keys()];
   // animations blend smoothly into each other (stand still -> walk -> run)
   if (B.AnimationPropertiesOverride) {
     scene.animationPropertiesOverride = new B.AnimationPropertiesOverride();
@@ -162,6 +167,7 @@ export function createWorld(B, opts) {
     if (physicsOn) scene.getPhysicsEngine().setGravity(new B.Vector3(0, -9.81, 0));
     camera.setTarget(new B.Vector3(0, 1, 0)); camera.alpha = -Math.PI / 2; camera.beta = 1.1; camera.radius = 22;
     follow = null; followView = 'orbit'; control = null; onPad(false); onBanner('');
+    if (mons.size) { mons.clear(); onMonitors([]); }
     camera.radius = 22; camera.lowerRadiusLimit = 3;
     if (sound) sound.stop();
     time = 0; timerBase = 0; created = 0; tooMany = false;
@@ -624,6 +630,10 @@ export function createWorld(B, opts) {
       await after(clampN(secs, 0, 600, 2)); alive(r);
       if (o.bubbleId === mine) clearBubble(o);
     };
+    // variables on the screen (Variables: show / hide variable; Sensing: show / hide timer)
+    A.showVar = name => { name = String(name || ''); if (!name || mons.has(name) || mons.size >= 20) return; mons.set(name, 1); onMonitors(monList()); };
+    A.hideVar = name => { if (mons.delete(String(name || ''))) onMonitors(monList()); };
+    A.__kept = name => kept[name];
     A.showText = text => {
       const t = text == null ? '' : String(text).slice(0, 120);
       onBanner(t); if (!r.layout && t && rec.shown.length < 500) rec.shown.push(t);
@@ -734,6 +744,9 @@ export function createWorld(B, opts) {
   function stop() {
     select(null);
     if (!run) return;
+    if (!run.layout && run.vars) { // remember the variables for the next run
+      try { const v = run.vars() || {}, k = {}; for (const n in v) { const x = v[n]; if (typeof x === 'number' ? isFinite(x) : typeof x === 'string' ? x.length <= 500 && !objs.has(x) : typeof x === 'boolean') k[n] = x; } kept = k; } catch (e) { /* keep the old */ }
+    }
     run.stopped = true;
     run.frameWaiters.length = 0; run.timeWaiters.length = 0; // their awaits never resume; the closures are let go
     run = null;
@@ -999,6 +1012,10 @@ export function createWorld(B, opts) {
     record: () => rec,
     playTime: () => (run && !run.layout ? time : 0),
     vars: () => { const r = run; if (!r || !r.vars) return {}; try { return r.vars() || {}; } catch (e) { return {}; } },
+    timer: () => (run ? round(time - timerBase) : 0),
+    monitors: monList,
+    forget: () => { kept = {}; }, // a different project: variables start empty again
+    kept_: () => Object.assign({}, kept),
     touchingIds: (a, b) => { const p = get(a), q = get(b); return !!(p && q && p !== q && p.mesh.isEnabled() && q.mesh.isEnabled() && touching(p, q)); },
     _gizmo: () => gm, // for tests
     _obj: id => objs.get(String(id)),

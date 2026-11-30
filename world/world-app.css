@@ -80,3 +80,30 @@ body.pv-on.pv-code .w3 .w3-view, body.pv-on.pv-world .w3 .w3-blocks { display: n
 @media (orientation: landscape) and (max-height: 620px) {
   .w3 .w3-view { gap: 6px; }
 }
+
+/* variables on the screen (show variable / show timer): drag them anywhere; tap to make them big */
+.w3 .w3-mons { position: absolute; inset: 0; pointer-events: none; z-index: 4; }
+.w3 .w3-mon { position: absolute; pointer-events: auto; display: inline-flex; align-items: center; gap: 7px; padding: 4px 5px 4px 10px; border-radius: 9px;
+  background: rgba(20,20,26,0.78); color: #fff; font-size: 13px; font-weight: 800; box-shadow: 0 3px 10px rgba(0,0,0,0.3); cursor: grab;
+  user-select: none; -webkit-user-select: none; touch-action: none; white-space: nowrap; backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }
+.w3 .w3-mon .v { background: #ff8c1a; color: #111; border-radius: 6px; padding: 2px 8px; min-width: 28px; text-align: center; font-variant-numeric: tabular-nums; }
+.w3 .w3-mon.timer .v { background: #5cb1d6; }
+.w3 .w3-mon.big { padding: 6px 10px; flex-direction: column; gap: 2px; align-items: stretch; }
+.w3 .w3-mon.big .k { font-size: 11px; text-transform: uppercase; letter-spacing: .6px; text-align: center; opacity: .85; }
+.w3 .w3-mon.big .v { font-size: 30px; padding: 2px 14px; line-height: 1.1; }
+.w3 .w3-mon.drag { cursor: grabbing; box-shadow: 0 0 0 2px var(--w3-gold), 0 6px 16px rgba(0,0,0,0.4); }
+body.is-touch .w3 .w3-mon { min-height: 40px; font-size: 14px; }
+
+/* full screen: the world on its own, with Run / Stop / Exit along the top */
+.w3 .w3-full { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; font-weight: 800; font-size: 13px; border: 2px solid var(--w3-line);
+  background: var(--w3-panel); color: #fff; border-radius: 10px; padding: 6px 12px; min-height: 42px; cursor: pointer; }
+.w3 .w3-full:hover { border-color: var(--w3-gold); }
+.w3 .w3-fsbar { display: none; position: absolute; top: 10px; right: 10px; z-index: 6; gap: 8px; }
+.w3 .w3-canvas-wrap.fs { border: 0; border-radius: 0; }
+.w3 .w3-canvas-wrap.fs .w3-fsbar { display: flex; }
+.w3 .w3-canvas-wrap.fs .w3-tip { display: none; }
+.w3 .w3-fsbar .w3-stop { background: rgba(20,20,26,0.75); }
+.w3 .w3-canvas-wrap.fs:not(:fullscreen) { position: fixed; inset: 0; z-index: 5000; } /* no full-screen API: fill the window */
+.w3 .w3-canvas-wrap.fs .w3-banner { font-size: 28px; top: 16px; }
+body.is-touch .w3 .w3-full, body.is-touch .w3 .w3-fsbar button { min-height: 44px; min-width: 44px; justify-content: center; }
+@media (max-width: 1100px) { .w3 .w3-full span { display: none; } .w3 .w3-full { padding: 6px 10px; } }

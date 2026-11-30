@@ -66,4 +66,37 @@ ok(errs.length === 0, 'no errors from the program' + (errs.length ? ': ' + errs.
   ok(groups.includes('k.Wave') && groups.includes('j.Kick'), 'a made animation (Wave) and a file clip (Kick) play: ' + groups.filter(n => /^[kj]\./.test(n)));
   ok(w.objects().find(o => o.id === 'j').parts.tshirt === '#ff0000' && w.objects().some(o => o.id === 'g' && o.model === 'Gem2'), 'part colours are kept; old ids (Gem2) still load');
 }
+
+// ── variables on the screen, the timer, and values that carry on between runs (a high score) ──
+{
+  const mons = [];
+  const w2 = createWorld(B, { havok, loadAsset: async p => readFileSync(W + 'assets/' + p), onError: m => errs.push(m), onMonitors: l => mons.push(l.slice()) });
+  const T2 = async n => { for (let i = 0; i < n; i++) { w2.tick(); await new Promise(r => setTimeout(r, 0)); } };
+  const wsv = new Blockly.Workspace();
+  const vs = ['score', 'high score', 'lives'].map(n => wsv.createVariable(n));
+  const vf = v => ({ VAR: { id: v.getId() } });
+  const N = n => ({ shadow: { type: 'math_number', fields: { NUM: n } } });
+  const chain = list => list.reduceRight((next, b) => next ? Object.assign({}, b, { next: { block: next } }) : b, null);
+  Blockly.serialization.workspaces.load({ variables: vs.map(v => ({ name: v.name, id: v.getId() })), blocks: { languageVersion: 0, blocks: [{ type: 'w3_when_run', x: 0, y: 0, inputs: { DO: { block: chain([
+    { type: 'variables_set', fields: vf(vs[0]), inputs: { VALUE: { block: { type: 'math_number', fields: { NUM: 0 } } } } },
+    { type: 'variables_set', fields: vf(vs[2]), inputs: { VALUE: { block: { type: 'math_number', fields: { NUM: 3 } } } } },
+    { type: 'w3_show_var', fields: vf(vs[0]) }, { type: 'w3_show_var', fields: vf(vs[1]) }, { type: 'w3_show_var', fields: vf(vs[2]) }, { type: 'w3_show_timer' },
+    { type: 'math_change', fields: vf(vs[0]), inputs: { DELTA: N(7) } },
+    { type: 'controls_if', inputs: { IF0: { block: { type: 'logic_compare', fields: { OP: 'GT' }, inputs: { A: { block: { type: 'variables_get', fields: vf(vs[0]) } }, B: { block: { type: 'variables_get', fields: vf(vs[1]) } } } } },
+      DO0: { block: { type: 'variables_set', fields: vf(vs[1]), inputs: { VALUE: { block: { type: 'variables_get', fields: vf(vs[0]) } } } } } } },
+    { type: 'w3_hide_var', fields: vf(vs[2]) }
+  ]) } } }] } }, wsv);
+  const code2 = WB.compile(Blockly, javascriptGenerator, wsv);
+  ok(/showVar\('score'\)/.test(code2) && /showVar\('#timer'\)/.test(code2) && /hideVar\('lives'\)/.test(code2) && /__kept\('high score'\) : 0/.test(code2), 'show/hide variable and show timer compile, and variables carry on');
+  await w2.run(code2); await T2(30);
+  ok(JSON.stringify(w2.monitors()) === JSON.stringify(['score', 'high score', '#timer']), 'three things show at once (score, high score, timer); hidden lives went away: ' + w2.monitors());
+  ok(w2.vars().score === 7 && w2.vars()['high score'] === 7, 'the program sets the high score');
+  ok(w2.timer() > 0.3, 'the timer counts: ' + w2.timer());
+  w2.stop(); await w2.run(code2); await T2(5);
+  ok(w2.vars()['high score'] === 7 && w2.vars().score === 7, 'the high score lasts into the next run (the score starts again from 0)');
+  w2.forget(); ok(Object.keys(w2.kept_()).length === 0, 'opening another project forgets the kept values');
+  w2.reset();
+  ok(w2.monitors().length === 0 && mons[mons.length - 1].length === 0, 'starting again takes them off the screen');
+  w2.dispose();
+}
 done();

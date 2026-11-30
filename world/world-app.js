@@ -35,6 +35,8 @@ async function loadAsset(path) {
 }
 
 function ic(id) { return '<svg class="ic"><use href="#' + id + '"></use></svg>'; }
+const FS_IC = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const FS_OUT = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
 const TEMPLATE = `
 <div class="w3">
@@ -48,12 +50,19 @@ const TEMPLATE = `
         <button type="button" class="w3-tool" data-tool="resize" role="radio" aria-checked="false" title="Drag the handles to make the thing you clicked bigger or smaller">Resize</button>
       </div>
       <span class="w3-status" id="w3Status" role="status" aria-live="polite"></span>
+      <button type="button" class="w3-full" id="w3Full" title="Show the world full screen, to play it or show it to the class">${FS_IC} <span>Full screen</span></button>
     </div>
     <div class="w3-canvas-wrap" id="w3Wrap">
       <canvas id="w3Canvas" tabindex="0" aria-label="Your 3D world. Drag to look around, scroll or pinch to zoom. Before you press Run, click a thing to move or resize it; while it runs, clicking fires its when-clicked blocks."></canvas>
       <div class="w3-loading" id="w3Loading">Getting the 3D world ready…</div>
       <div class="w3-tip" id="w3Tip"></div>
       <div class="w3-banner" id="w3Banner" role="status" aria-live="polite" hidden></div>
+      <div class="w3-mons" id="w3Mons" aria-live="off"></div>
+      <div class="w3-fsbar" id="w3FsBar">
+        <button type="button" class="w3-run" id="w3FsRun" title="Run">${ic('i-play')} Run</button>
+        <button type="button" class="w3-stop" id="w3FsStop" title="Stop">${ic('i-stop')} Stop</button>
+        <button type="button" class="w3-stop w3-fsx" id="w3FsExit" title="Leave full screen (Esc)">${FS_OUT} <span>Exit full screen</span></button>
+      </div>
       <div class="w3-goals" id="w3Goals" hidden>
         <button type="button" class="w3-goals-head" id="w3GoalsHead" aria-expanded="true"><span id="w3GoalsTitle">Goals</span> <b id="w3GoalsCount"></b></button>
         <ol id="w3GoalsList"></ol>
@@ -133,6 +142,8 @@ export function mount(root, host) {
       ws.clear();
       const data = p && p.blocks && typeof p.blocks === 'object' ? p.blocks : WB.starterProgram();
       setGoals(p && p.goals);
+      monPos = cleanMons(p && p.monitors);
+      if (world) world.forget();
       try { Blockly.serialization.workspaces.load(data, ws); } catch (e) {
         ws.clear(); Blockly.serialization.workspaces.load(WB.starterProgram(), ws);
         toast('Some blocks in this project couldn’t be loaded, so it starts from the example instead.');
@@ -146,6 +157,7 @@ export function mount(root, host) {
     if (!ws) return pendingProject;
     const p = { blocks: Blockly.serialization.workspaces.save(ws) };
     if (goals && goals.goals) p.goals = goals.goals;
+    if (Object.keys(monPos).length) p.monitors = monPos;
     return p;
   }
 
@@ -181,6 +193,115 @@ export function mount(root, host) {
     if (++goalFrame % 6) return; // ten times a second is plenty
     renderGoals(goals.check(world));
   }
+
+  // ── variables on the screen: "show variable" / "show timer" boxes, dragged anywhere, tapped to make big ──
+  // monPos = { name: { x, y (0–1 across the world view), big } }, saved with the project
+  let monPos = {}, monShown = [], monFrame = 0;
+  function cleanMons(m) {
+    const out = {};
+    if (!m || typeof m !== 'object') return out;
+    for (const k of Object.keys(m).slice(0, 40)) { const v = m[k]; if (!v || typeof v !== 'object' || String(k).length > 60) continue;
+      const n = (x, d) => (typeof x === 'number' && isFinite(x) ? Math.max(0, Math.min(1, x)) : d);
+      out[String(k)] = { x: n(v.x, 0), y: n(v.y, 0), big: !!v.big }; }
+    return out;
+  }
+  const monLabel = n => (n === '#timer' ? 'timer' : n);
+  function fmtVal(v) {
+    if (typeof v === 'number') return isFinite(v) ? String(Math.round(v * 100) / 100) : '0';
+    if (v == null) return '0';
+    if (typeof v === 'boolean') return v ? 'true' : 'false';
+    return String(v).slice(0, 40);
+  }
+  function renderMons(list) {
+    monShown = list || [];
+    const box = $('w3Mons');
+    box.innerHTML = '';
+    const goalsOn = !!goals;
+    monShown.forEach((n, i) => {
+      if (!monPos[n]) { // a new one goes under the last, on the left (on the right when the lesson checklist is there)
+        const used = monShown.filter(m => monPos[m]).length;
+        monPos[n] = { x: goalsOn ? 0.72 : 0.012, y: Math.min(0.85, 0.09 + used * 0.075), big: false };
+      }
+      const el = document.createElement('div');
+      el.className = 'w3-mon' + (monPos[n].big ? ' big' : '') + (n === '#timer' ? ' timer' : '');
+      el.dataset.n = n;
+      el.title = (touchy ? 'Drag to move it. Tap it to make it big or small.' : 'Drag to move it. Click it to make it big or small.');
+      el.innerHTML = '<span class="k"></span><b class="v">0</b>';
+      el.querySelector('.k').textContent = monLabel(n);
+      box.appendChild(el);
+      placeMon(el);
+      dragMon(el);
+    });
+    monValues(true);
+  }
+  function placeMon(el) {
+    const p = monPos[el.dataset.n], W = $('w3Wrap');
+    const maxX = Math.max(0, W.clientWidth - el.offsetWidth), maxY = Math.max(0, W.clientHeight - el.offsetHeight);
+    el.style.left = Math.round(Math.min(maxX, p.x * W.clientWidth)) + 'px';
+    el.style.top = Math.round(Math.min(maxY, p.y * W.clientHeight)) + 'px';
+  }
+  function monValues(force) {
+    if (!monShown.length || !world) return;
+    if (!force && ++monFrame % 4) return;
+    const v = world.vars();
+    for (const el of $('w3Mons').children) {
+      const n = el.dataset.n, t = n === '#timer' ? String(Math.floor(world.timer() * 10) / 10) : fmtVal(v[n]);
+      const b = el.querySelector('.v'); if (b.textContent !== t) b.textContent = t;
+    }
+  }
+  function dragMon(el) {
+    el.addEventListener('pointerdown', e => {
+      if (e.button) return;
+      e.preventDefault(); e.stopPropagation();
+      const W = $('w3Wrap').getBoundingClientRect(), r0 = el.getBoundingClientRect(), dx = e.clientX - r0.left, dy = e.clientY - r0.top, x0 = e.clientX, y0 = e.clientY;
+      let moved = false;
+      try { el.setPointerCapture(e.pointerId); } catch (err) { /* old browser */ }
+      el.classList.add('drag');
+      const mv = ev => {
+        if (!moved && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 6) return;
+        moved = true;
+        const x = Math.max(0, Math.min(W.width - el.offsetWidth, ev.clientX - W.left - dx)), y = Math.max(0, Math.min(W.height - el.offsetHeight, ev.clientY - W.top - dy));
+        el.style.left = x + 'px'; el.style.top = y + 'px';
+        monPos[el.dataset.n] = Object.assign({}, monPos[el.dataset.n], { x: W.width ? x / W.width : 0, y: W.height ? y / W.height : 0 });
+      };
+      const up = () => {
+        el.removeEventListener('pointermove', mv); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up);
+        el.classList.remove('drag');
+        if (!moved) { const p = monPos[el.dataset.n]; p.big = !p.big; el.classList.toggle('big', p.big); placeMon(el); }
+        if (host.onChange) host.onChange();
+      };
+      el.addEventListener('pointermove', mv); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+    });
+  }
+
+  // ── full screen: the world on its own, for playing a finished game or showing the class ──
+  const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement || null;
+  let fakeFull = false;
+  function isFull() { return fakeFull || fsEl() === $('w3Wrap'); }
+  function fullChanged() {
+    const on = isFull();
+    $('w3Wrap').classList.toggle('fs', on);
+    $('w3Full').setAttribute('aria-pressed', String(on));
+    if (world) world.resize();
+    setTimeout(() => { if (world) world.resize(); for (const el of $('w3Mons').children) placeMon(el); }, 60);
+    if (on) $('w3Canvas').focus({ preventScroll: true });
+  }
+  function enterFull() {
+    const w = $('w3Wrap'), req = w.requestFullscreen || w.webkitRequestFullscreen;
+    if (req) {
+      try { const p = req.call(w); if (p && p.catch) p.catch(() => { fakeFull = true; fullChanged(); }); return; } catch (e) { /* fall through */ }
+    }
+    fakeFull = true; fullChanged(); // no full-screen API (an iPhone): fill the browser window instead
+  }
+  function exitFull() {
+    if (fakeFull) { fakeFull = false; fullChanged(); return; }
+    const ex = document.exitFullscreen || document.webkitExitFullscreen;
+    if (fsEl() && ex) { try { const p = ex.call(document); if (p && p.catch) p.catch(() => {}); } catch (e) { /* gone */ } }
+  }
+  document.addEventListener('fullscreenchange', fullChanged);
+  document.addEventListener('webkitfullscreenchange', fullChanged);
+  function fakeEsc(e) { if (fakeFull && e.key === 'Escape') exitFull(); }
+  document.addEventListener('keydown', fakeEsc);
 
   // ── live collaboration ──
   // Two people changing the same thing at once can each end up with the other's value. Every full copy carries a time
@@ -380,6 +501,10 @@ export function mount(root, host) {
   };
   $('w3Run').onclick = run;
   $('w3Stop').onclick = stop;
+  $('w3FsRun').onclick = run;
+  $('w3FsStop').onclick = stop;
+  $('w3Full').onclick = () => (isFull() ? exitFull() : enterFull());
+  $('w3FsExit').onclick = exitFull;
   root.querySelectorAll('.w3-tool').forEach(b => b.addEventListener('click', () => {
     tool = b.getAttribute('data-tool');
     root.querySelectorAll('.w3-tool').forEach(x => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-checked', String(on)); });
@@ -387,7 +512,7 @@ export function mount(root, host) {
     if (selBlock) pickBlock(selBlock);
   }));
 
-  const ro = new ResizeObserver(() => { if (world) world.resize(); if (ws) Blockly.svgResize(ws); });
+  const ro = new ResizeObserver(() => { if (world) world.resize(); if (ws) Blockly.svgResize(ws); for (const el of $('w3Mons').children) placeMon(el); });
   ro.observe($('w3Wrap')); ro.observe($('w3Blocks'));
 
   // ── start up: generator + Havok, then the editor and the world ──
@@ -400,6 +525,20 @@ export function mount(root, host) {
       move: { scrollbars: true, drag: true, wheel: false }, // drag empty space to move round the blocks (by finger too)
       zoom: { controls: true, wheel: true, startScale: touchy ? 0.85 : 0.75, maxScale: 2.5, minScale: 0.35, scaleSpeed: 1.1 },
       grid: { spacing: 24, length: 3, colour: 'rgba(255,255,255,0.08)', snap: true }
+    });
+    // Variables: Blockly's own blocks, then show / hide variable for the newest one
+    ws.registerToolboxCategoryCallback('W3_VARIABLE', w => {
+      const list = Blockly.Variables.flyoutCategory(w);
+      const vs = w.getVariablesOfType('');
+      if (vs.length) {
+        const v = vs[vs.length - 1];
+        for (const t of ['w3_show_var', 'w3_hide_var']) {
+          const el = Blockly.utils.xml.createElement('block'); el.setAttribute('type', t); el.setAttribute('gap', '8');
+          const f = Blockly.utils.xml.createElement('field'); f.setAttribute('name', 'VAR'); f.setAttribute('id', v.getId()); f.textContent = v.name; el.appendChild(f);
+          list.push(el);
+        }
+      }
+      return list;
     });
     // any value can go in any socket, like CodeJump's other editors (the runtime turns values into numbers/colours)
     try { ws.connectionChecker.doTypeChecks = () => true; } catch (e) { /* older Blockly */ }
@@ -423,7 +562,7 @@ export function mount(root, host) {
     try { havok = await B.HavokPhysics(); } catch (e) { toast('Physics couldn’t start, so things won’t fall or bump.'); }
     if (!alive) return;
     world = createWorld(B, { canvas: $('w3Canvas'), havok, loadAsset, onError: m => status(m, 'bad'), onPad: setPad, onPick, onEdit, gizmoScale: touchy ? 1.9 : 1.3,
-      sound: sound, onFrame: goalsFrame, onBanner: t => { const el = $('w3Banner'); el.textContent = t; el.hidden = !t; },
+      sound: sound, onFrame: () => { goalsFrame(); monValues(); }, onMonitors: renderMons, onBanner: t => { const el = $('w3Banner'); el.textContent = t; el.hidden = !t; },
       onLoading: n => {
         if (n > 0) { status('Loading models…'); return; }
         if ($('w3Status').textContent === 'Loading models…') { if (world && world.running()) status('Running', 'ok'); else status(EDIT_TIP); }
@@ -454,14 +593,15 @@ export function mount(root, host) {
       if (ws) Blockly.svgResize(ws);
       setPad(padWanted);
     },
-    pause() { if (world) { world.stop(); world.pause(); } setMode(false); status(''); },
+    pause() { exitFull(); if (world) { world.stop(); world.pause(); } setMode(false); status(''); },
     destroy() {
-      alive = false; ro.disconnect();
+      alive = false; ro.disconnect(); exitFull();
+      document.removeEventListener('fullscreenchange', fullChanged); document.removeEventListener('webkitfullscreenchange', fullChanged); document.removeEventListener('keydown', fakeEsc);
       document.removeEventListener('keydown', onKey); document.removeEventListener('keyup', onKey);
       if (world) world.dispose(); if (ws) ws.dispose();
       root.innerHTML = '';
     },
     applyRemote,
-    _world: () => world, _ws: () => ws, _goals: () => goals
+    _world: () => world, _ws: () => ws, _goals: () => goals, _mons: () => monPos, _full: () => isFull()
   };
 }

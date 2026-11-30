@@ -9,10 +9,16 @@
 <meta name="apple-mobile-web-app-title" content="CodeJump">
 <title>CodeJump</title>
 <script>
-// iPads only: CodeJump can go on the Home Screen and work with no internet (see "OFFLINE (iPad)" in the main script).
-// Other devices get none of this: no app manifest, no Home Screen tags, no offline helper.
+// Tablets only (iPads, Amazon Fire and other Android tablets): CodeJump can go on the Home Screen and work with no internet
+// (see "OFFLINE (tablets)" in the main script). Laptops, Chromebooks and phones get none of this: no app manifest, no Home
+// Screen tags, no offline helper.
 var CJ_IPAD=(function(){try{var u=navigator.userAgent||'';return /iPad/.test(u)||(/Macintosh/.test(u)&&navigator.maxTouchPoints>1);}catch(e){return false;}})();
-if(CJ_IPAD&&/^https?:$/.test(location.protocol))(function(h){function add(t,a){var e=document.createElement(t);for(var k in a)e.setAttribute(k,a[k]);h.appendChild(e);}
+// an Android tablet: Android without "Mobile" (phones have it), a Fire tablet (Silk, or a KF… model code), or Chrome's
+// "desktop site" on an Android tablet (Linux, a touch screen, not a Chromebook)
+var CJ_ATAB=(function(){try{var u=navigator.userAgent||'';if(CJ_IPAD||/CrOS/.test(u))return false;
+  return (/Android/.test(u)&&!/Mobile/.test(u))||/Silk|Kindle|; KF[A-Z]{2,}/.test(u)||(/X11; Linux/.test(u)&&navigator.maxTouchPoints>1&&!matchMedia('(pointer:fine)').matches);}catch(e){return false;}})();
+var CJ_OFFDEV=CJ_IPAD?'iPad':CJ_ATAB?'tablet':'';
+if(CJ_OFFDEV&&/^https?:$/.test(location.protocol))(function(h){function add(t,a){var e=document.createElement(t);for(var k in a)e.setAttribute(k,a[k]);h.appendChild(e);}
   add('link',{rel:'manifest',href:'app.webmanifest'});add('link',{rel:'apple-touch-icon',href:'home/icon-180.png'});
   add('meta',{name:'apple-mobile-web-app-capable',content:'yes'});add('meta',{name:'mobile-web-app-capable',content:'yes'});
   add('meta',{name:'apple-mobile-web-app-title',content:'CodeJump'});add('meta',{name:'apple-mobile-web-app-status-bar-style',content:'black'});})(document.head);
@@ -1393,7 +1399,7 @@ body.a11y-bigtext{zoom:1.12;}
 body.a11y-contrast .ks1-sb,body.a11y-contrast .ks1-block,body.a11y-contrast .ks1-cat,body.a11y-contrast .ks1-sprite,body.a11y-contrast .ks1-page{outline:2px solid rgba(0,0,0,.6);}
 body.a11y-contrast .ks1-hint,body.a11y-contrast .ks1-modal-sub,body.a11y-contrast .a11y-row .a11y-rt small{color:#222!important;}
 body.a11y-reduce *{animation:none!important;transition:none!important;scroll-behavior:auto!important;}
-/* OFFLINE (iPad only) */
+/* OFFLINE (tablets only) */
 .hm-offline{display:inline-flex;align-items:center;gap:6px;height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--gray);background:rgba(57,57,57,.7);color:#f4ead6;font:700 14px var(--font);cursor:pointer;white-space:nowrap;}
 .hm-offline:hover{border-color:var(--gold);}
 .hm-offline.ready{border-color:#16a34a;}
@@ -1417,6 +1423,7 @@ body.a11y-reduce *{animation:none!important;transition:none!important;scroll-beh
 .ks1-modal{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:1500;display:flex;align-items:center;justify-content:center;padding:20px;font-family:var(--font);}
 .ks1-modal.hide{display:none;}
 .ks1-modal-box{background:#fff;border-radius:20px;padding:22px;max-width:560px;width:100%;text-align:center;box-shadow:0 12px 40px rgba(0,0,0,.4);}
+.ks1-modal{overflow-y:auto;align-items:flex-start;}.ks1-modal>.ks1-modal-box{margin:auto;} /* tall pop-ups scroll on short screens instead of losing their top */
 .ks1-modal-box h3{margin:0 0 4px;font-size:24px;color:#2b3a4a;}
 .ks1-modal-sub{margin:0 0 16px;color:#67788a;font-size:14px;}
 .ks1-idea-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;}
@@ -1976,7 +1983,7 @@ body.pv-on.pv-run.turtle-mode #turtle-right{width:100%;flex:1 1 auto;}
         <a href="https://www.primarycodingclubs.co.uk" target="_blank" rel="noopener" title="Primary Coding Clubs"><span class="pcc-mark" role="img" aria-label="Primary Coding Clubs"></span></a>
       </div>
       <nav class="hm-nav" aria-label="CodeJump">
-        <button id="h-offline" class="hm-offline hide" title="Use CodeJump without Wi-Fi on this iPad"><svg class="ic"><use href="#i-offline"></use></svg> <span>Use offline</span></button>
+        <button id="h-offline" class="hm-offline hide" title="Use CodeJump without Wi-Fi on this tablet"><svg class="ic"><use href="#i-offline"></use></svg> <span>Use offline</span></button>
         <button id="h-a11y" class="hm-round" title="Accessibility options" aria-label="Accessibility options"><svg class="ic"><use href="#i-access"></use></svg></button>
         <div id="home-account"></div>
       </nav>
@@ -4772,13 +4779,17 @@ function a11yOpen(){let m=document.getElementById('a11y-modal');if(!m){m=documen
   m.querySelector('.ks1-idea-close').onclick=function(){m.classList.add('hide');};
   m.classList.remove('hide');}
 try{applyA11y();}catch(e){}
-// ── OFFLINE (iPad only) ── On an iPad, CodeJump can be added to the Home Screen; the Home Screen app then copies every
+// ── OFFLINE (tablets only) ── On an iPad or an Android/Fire tablet, CodeJump can be added to the Home Screen; the Home Screen app then copies every
 // file listed in offline.json (made by offline/make-list.mjs) into the cache "cj-app-<version>", checking each file's
 // fingerprint, and sw.js answers from that copy, so it opens and runs with no internet or behind a school filter. Updates
 // download in the background (only changed files) and are used the next time it opens. Other devices never see any of it.
 const CJ_STANDALONE=(()=>{try{return navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;}catch(e){return false;}})();
-const CJ_OFFLINE_ON=(typeof CJ_IPAD!=='undefined')&&CJ_IPAD&&/^https?:$/.test(location.protocol)&&('serviceWorker' in navigator)&&('caches' in window);
-let offBusy=null,offProg=null,offErr='';
+const CJ_OFFLINE_ON=(typeof CJ_OFFDEV!=='undefined')&&!!CJ_OFFDEV&&/^https?:$/.test(location.protocol)&&('serviceWorker' in navigator)&&('caches' in window);
+let offBusy=null,offProg=null,offErr='',offInstall=null;
+const OFFDEV=(typeof CJ_OFFDEV!=='undefined'&&CJ_OFFDEV)||'tablet';
+// Chrome on Android offers to install the app itself: keep its offer for our Install button
+window.addEventListener('beforeinstallprompt',e=>{if(!CJ_OFFLINE_ON)return;e.preventDefault();offInstall=e;offRender();});
+window.addEventListener('appinstalled',()=>{offInstall=null;offRender();});
 function offInfo(){try{return JSON.parse(localStorage.getItem('cj_offline')||'null');}catch(e){return null;}}
 async function offHash(buf){const h=await crypto.subtle.digest('SHA-256',buf);return [...new Uint8Array(h)].slice(0,8).map(b=>b.toString(16).padStart(2,'0')).join('');}
 const OFF_TYPES={html:'text/html',js:'text/javascript',mjs:'text/javascript',css:'text/css',json:'application/json',webmanifest:'application/manifest+json',wasm:'application/wasm',png:'image/png',jpg:'image/jpeg',svg:'image/svg+xml',glb:'model/gltf-binary',otf:'font/otf',hex:'text/plain',mp3:'audio/mpeg',wav:'audio/wav'};
@@ -4821,7 +4832,7 @@ function offPrepare(){if(offBusy)return offBusy;offErr='';
     offSaveInfo(list);
     return cur?'updated':'first';
   })().catch(e=>{const m=String(e&&(e.message||e));try{console.warn('offline copy:',m);}catch(_){}
-    offErr=/quota|space/i.test(String(e&&e.name)+m)?'This iPad is out of space. Free up about 40 MB (Settings, General, iPad Storage) and try again.':
+    offErr=/quota|space/i.test(String(e&&e.name)+m)?(OFFDEV==='iPad'?'This iPad is out of space. Free up about 50 MB (Settings, General, iPad Storage) and try again.':'This tablet is out of space. Free up about 50 MB (Settings, Storage) and try again.'):
       /internet|network/i.test(m)?m:'The download stopped part way. It will carry on next time you open CodeJump with internet.';
     throw new Error(offErr);}).finally(()=>{offBusy=null;offProg=null;offRender();});
   return offBusy;}
@@ -4842,23 +4853,31 @@ function offOpen(){if(!CJ_OFFLINE_ON)return;let m=document.getElementById('offli
     m.onclick=e=>{if(e.target===m)m.classList.add('hide');};document.body.appendChild(m);}
   offFill(m);m.classList.remove('hide');}
 function offFill(m){const info=offInfo(),busy=!!offProg,pct=offPct();
-  const needNet='<div class="off-note">With no internet, every lab, saving on this iPad, the lessons and the Teacher Guide all work. Signing in, handing in, share links and working together still need the internet.</div>';
+  const needNet='<div class="off-note">With no internet, every lab, saving on this '+OFFDEV+', the lessons and the Teacher Guide all work. Signing in, handing in, share links and working together still need the internet.</div>';
   let h='<div class="ks1-modal-box off-box"><h3>'+ksvg('i-offline')+' Use CodeJump without Wi-Fi</h3>';
   if(!CJ_STANDALONE){
-    h+='<p class="ks1-modal-sub" style="text-align:center">Put CodeJump on this iPad\'s Home Screen and it works with no internet, even where the school Wi-Fi blocks it.</p>'+
+    if(OFFDEV==='iPad')h+='<p class="ks1-modal-sub" style="text-align:center">Put CodeJump on this iPad\'s Home Screen and it works with no internet, even where the school Wi-Fi blocks it.</p>'+
       '<ol class="off-steps"><li>Tap the <b>Share</b> button '+ksvg('i-share')+' at the top of Safari.</li><li>Choose <b>Add to Home Screen</b>, then tap <b>Add</b>.</li>'+
       '<li>Open CodeJump from its new icon <b>while you still have internet</b>. It copies itself onto the iPad (about '+((info&&info.mb)||31)+' MB). Wait until the button at the top says <b>Ready offline</b>.</li>'+
       '<li>That\'s it. From now on, open CodeJump from the icon, with or without Wi-Fi. It updates itself whenever it has internet.</li></ol>'+
-      '<div class="off-note"><b>Your saved projects:</b> the Home Screen app keeps its own saves, separate from Safari\'s. Projects saved here in Safari won\'t appear in it, so always use the icon. To move a project across, save it to your CodeJump cloud account in Safari, then open it from the cloud in the app.</div>'+needNet+
-      '<div class="off-btns"><button class="go" data-off="close">OK</button></div>';}
+      '<div class="off-note"><b>Your saved projects:</b> the Home Screen app keeps its own saves, separate from Safari\'s. Projects saved here in Safari won\'t appear in it, so always use the icon. To move a project across, save it to your CodeJump cloud account in Safari, then open it from the cloud in the app.</div>'+needNet;
+    else{const fire=/Silk|; KF[A-Z]{2,}/.test(navigator.userAgent);
+      h+='<p class="ks1-modal-sub" style="text-align:center">Put CodeJump on this tablet\'s home screen and it works with no internet, even where the school Wi-Fi blocks it.</p>'+
+      (offInstall?'<div class="off-btns" style="justify-content:center;margin:4px 0 10px"><button data-off="install">'+ksvg('i-offline')+' Install CodeJump</button></div><p class="ks1-modal-sub" style="text-align:center">Tap <b>Install CodeJump</b>, then <b>Install</b>. Or follow the steps:</p>':'')+
+      '<ol class="off-steps"><li>Tap the <b>menu</b> button (<b>&#8942;</b> or <b>&#8801;</b>) at the top or bottom of '+(fire?'the browser':'Chrome')+'.</li><li>Choose <b>Add to Home screen</b> (or <b>Install app</b>), then <b>Add</b> or <b>Install</b>.</li>'+
+      '<li>Open CodeJump from its new icon <b>while you still have internet</b>. It copies itself onto the tablet (about '+((info&&info.mb)||45)+' MB). Wait until the button at the top says <b>Ready offline</b>.</li>'+
+      '<li>That\'s it. From now on, open CodeJump from the icon, with or without Wi-Fi. It updates itself whenever it has internet.</li></ol>'+
+      (fire?'<div class="off-note"><b>On an Amazon Fire tablet:</b> use <b>Chrome</b> if it is installed (from the Google Play Store); in the Silk browser, look for <b>Add to Home Screen</b> in its menu. If neither offers it, ask your teacher.</div>':'')+needNet;}
+    h+='<div class="off-btns"><button class="go" data-off="close">OK</button></div>';}
   else{
-    if(busy)h+='<div class="off-state">Copying CodeJump onto this iPad\u2026 '+pct+'%</div><div class="off-bar"><b style="width:'+pct+'%"></b></div><p class="ks1-modal-sub" style="text-align:left">Keep CodeJump open with internet until it\'s finished. You can carry on using it meanwhile.</p>';
-    else if(info)h+='<div class="off-state ok">'+ksvg('i-check')+' Ready to use without Wi-Fi</div><p class="ks1-modal-sub" style="text-align:left">Copied onto this iPad '+new Date(info.at).toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'})+' ('+info.mb+' MB). It checks for updates whenever it has internet, and uses them the next time you open it.</p>';
-    else h+='<div class="off-state">Not copied onto this iPad yet</div><p class="ks1-modal-sub" style="text-align:left">Connect to the internet (home Wi-Fi or a phone hotspot if the school blocks CodeJump) and tap <b>Get ready</b>.</p>';
+    if(busy)h+='<div class="off-state">Copying CodeJump onto this '+OFFDEV+'\u2026 '+pct+'%</div><div class="off-bar"><b style="width:'+pct+'%"></b></div><p class="ks1-modal-sub" style="text-align:left">Keep CodeJump open with internet until it\'s finished. You can carry on using it meanwhile.</p>';
+    else if(info)h+='<div class="off-state ok">'+ksvg('i-check')+' Ready to use without Wi-Fi</div><p class="ks1-modal-sub" style="text-align:left">Copied onto this '+OFFDEV+' '+new Date(info.at).toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'})+' ('+info.mb+' MB). It checks for updates whenever it has internet, and uses them the next time you open it.</p>';
+    else h+='<div class="off-state">Not copied onto this '+OFFDEV+' yet</div><p class="ks1-modal-sub" style="text-align:left">Connect to the internet (home Wi-Fi or a phone hotspot if the school blocks CodeJump) and tap <b>Get ready</b>.</p>';
     if(offErr&&!busy)h+='<div class="off-note" style="background:#fdecec;color:#8a1c1c">'+offErr+'</div>';
     h+=needNet+'<div class="off-btns">'+(busy?'':'<button data-off="go">'+(info?'Check for updates':'Get ready')+'</button>')+'<button class="go" data-off="close">Done</button></div>';}
   m.innerHTML=h+'</div>';
   m.querySelectorAll('[data-off]').forEach(x=>x.onclick=()=>{if(x.dataset.off==='close')m.classList.add('hide');
+    else if(x.dataset.off==='install'){const ev=offInstall;offInstall=null;if(ev){ev.prompt();ev.userChoice.then(c=>{if(c&&c.outcome==='accepted')toast('Now open CodeJump from its new icon to finish getting ready','#16a34a');}).catch(()=>{});}offFill(m);}
     else offPrepare().then(r=>{toast(r==='same'?'CodeJump is up to date':r==='first'?'CodeJump is ready to use without Wi-Fi':'Update downloaded. Close CodeJump and open it again to use it','#16a34a');}).catch(()=>{});
     offRender();});}
 (function offStart(){if(!CJ_OFFLINE_ON)return;
@@ -8888,8 +8907,9 @@ function teacherGuideHTML(){return `<div class="tg-doc">
   <ul><li>Work auto-saves as a draft; pupils can Save named games and Resume drafts.</li><li>Share by link, downloadable playable file, or level file — no account needed.</li><li>Nothing leaves the device unless a pupil chooses to share a link or save to the cloud.</li></ul>
  <h3> Accessibility</h3>
  <p>Tap the <b>Accessibility options</b> button (the round person button at the top of the home screen, or in the Key Stage 1 Stage) to switch on an <b>easy-to-read dyslexia-friendly font</b>, <b>bigger text</b>, <b>high contrast</b>, <b>reduced motion</b>, or <b>read-aloud</b>. Choices are remembered on the device and apply across all key stages.</p>
- <h3>iPads without Wi-Fi</h3>
- <p>On an iPad, CodeJump can go on the Home Screen and then works with <b>no internet</b>, which helps where a school network blocks it. Once per iPad, on a network that doesn't block CodeJump (home Wi-Fi or a phone hotspot): open codejump.co.uk in Safari, tap <b>Use offline</b> at the top of the home page and follow the steps (Share, <b>Add to Home Screen</b>, then open the new icon and wait until it says <b>Ready offline</b>, about 31 MB). After that, open CodeJump from the icon. Every lab, saving on the iPad, the lessons and this guide work offline; signing in, handing in, share links and working together still need the internet, and the Critter Lab video guides don't play offline. It updates itself whenever it has internet. The Home Screen app keeps its <b>own saves</b>, separate from Safari's, so pupils should always use the icon. This is for iPads only; other devices use the website as normal.</p>
+ <h3>Tablets without Wi-Fi</h3>
+ <p>On an iPad, CodeJump can go on the Home Screen and then works with <b>no internet</b>, which helps where a school network blocks it. Once per iPad, on a network that doesn't block CodeJump (home Wi-Fi or a phone hotspot): open codejump.co.uk in Safari, tap <b>Use offline</b> at the top of the home page and follow the steps (Share, <b>Add to Home Screen</b>, then open the new icon and wait until it says <b>Ready offline</b>, about 45 MB). After that, open CodeJump from the icon. Every lab, saving on the iPad, the lessons and this guide work offline; signing in, handing in, share links and working together still need the internet, and the Critter Lab video guides don't play offline. It updates itself whenever it has internet. The Home Screen app keeps its <b>own saves</b>, separate from Safari's, so pupils should always use the icon. </p>
+ <p><b>Amazon Fire and Android tablets</b> work the same way: open codejump.co.uk in <b>Chrome</b> (on a Fire tablet, Chrome from the Google Play Store if it is installed, or the Silk browser), tap <b>Use offline</b>, then <b>Install CodeJump</b> (or the browser menu, <b>Add to Home screen</b>), open the new icon with internet and wait for <b>Ready offline</b>. On Android the app and Chrome share their saves. Laptops, Chromebooks and phones use the website as normal.</p>
   <h3>Troubleshooting</h3>
  <ul><li><b>No sound?</b> Tap once to start audio (a browser rule), and check the speaker buttons.</li><li><b>A lab won’t open?</b> It now says why. <b>Can’t show 3D</b>: the Robot, Critter and Build Labs and the 3D World need 3D graphics (WebGL), so use an up-to-date Chrome, Edge or Safari and switch on “hardware acceleration” in the browser’s settings; some older laptops and remote desktops can’t. <b>Couldn’t download</b> or <b>blocks editor couldn’t load</b>: ask your IT team to allow <b>codejump.co.uk</b> and <b>unpkg.com</b> (and codejump-cloud.primarycodingleague.workers.dev for accounts and sharing).</li><li><b>Can't press Play?</b> Add a Finish — every game needs one.</li><li><b>Lost work?</b> Use “Resume your last game” on the home screen.</li><li><b>Code won't run?</b> Coding blocks only run in Key Stage 2 games.</li></ul>
   <h3>Curriculum links</h3>
@@ -11179,8 +11199,9 @@ loop();
 // ═══════════════════════════════════════════════════════════════════════
 // WHAT'S NEW — shown once per update (tracked in localStorage)
 // ═══════════════════════════════════════════════════════════════════════
-const CJ_VERSION='2026.11.27';
+const CJ_VERSION='2026.11.30';
 const CJ_WHATSNEW=[
+ "Offline: CodeJump now works without Wi-Fi on Amazon Fire and Android tablets too. Tap Use offline at the top of the home page and follow the steps.",
  "New: the Print Lab! Design real things to 3D print: drag shapes onto a build plate, size them in millimetres, cut holes, add parts like hinges and gears, then Check & print and download it for a 3D printer. Key Stage 2 and 3.",
  "Print Lab challenges tick themselves as you design, and you can build a design together live (Share, then Collaborate). Teachers: 18 ready-made lessons in the Maple Street Makers unit.",
  "Tablets: CodeJump now fits iPads and Fire tablets. Bigger buttons for fingers, and when you hold a tablet upright, a bar at the bottom switches between your Code and your game, robot, world or app.",
@@ -11195,8 +11216,8 @@ const CJ_WHATSNEW=[
  "Build a website together live: each teammate can work on a different page at the same time.",
  "Teachers: 18 ready-made Web Lab lessons (the Hollybrook Web Team, Years 3–6), each with a plan, slides and a starter whose goals tick themselves."
 ];
-// lines starting "iPads:" are only shown on iPads (the offline mode is iPad-only)
-function cjWhatsNewLines(){return (typeof CJ_IPAD!=='undefined'&&CJ_IPAD)?CJ_WHATSNEW:CJ_WHATSNEW.filter(t=>!/^iPads:/.test(t));}
+// lines starting "iPads:" are only shown on iPads, and "Offline:" lines only on tablets (the offline mode is tablet-only)
+function cjWhatsNewLines(){const ipad=typeof CJ_IPAD!=='undefined'&&CJ_IPAD,tab=typeof CJ_OFFDEV!=='undefined'&&!!CJ_OFFDEV;return CJ_WHATSNEW.filter(t=>!(/^iPads:/.test(t)&&!ipad)&&!(/^Offline:/.test(t)&&!tab));}
 function showWhatsNew(){
   document.getElementById('wn-ver').textContent='Updated '+CJ_VERSION.replace(/\./g,'·');
   document.getElementById('wn-list').innerHTML=cjWhatsNewLines().map(t=>'<li>'+t+'</li>').join('');

@@ -539,6 +539,13 @@ children, by Primary Coding League in partnership with Primary Coding Clubs.
   under 3 headings, My blocks flyout, the huts answer finishes the lesson (slow in swiftshader: 180 s timeout).
 
 ## iPad offline mode (8 Oct 2026; LIVE on main since 15 Oct 2026, CJ_VERSION 2026.10.15) — Charlie: school networks block CodeJump as "gaming"; "only make this available for iPads"
+- **Now all tablets (30 Nov 2026, branch `claude/tablet-offline`)** — Charlie asked for the Fire tablet and chose "all tablets". Head script:
+  `CJ_ATAB` = Android without "Mobile", Silk/Kindle/`; KF..` (Fire model codes), or Chrome's desktop-site UA on Linux with touch and no
+  fine pointer (never `CrOS`); `CJ_OFFDEV` = 'iPad' | 'tablet' | '' gates the manifest, SW and `CJ_OFFLINE_ON`. The helper words follow
+  `OFFDEV`; on Android it shows browser-menu steps, a Fire note (Chrome from Play, or Silk), and an **Install CodeJump** button when
+  Chrome fires `beforeinstallprompt` (kept in `offInstall`). Android's installed app shares Chrome's storage (no separate-saves note).
+  What's New lines starting `Offline:` show only on tablets. `.ks1-modal` now scrolls with its box `margin:auto` (tall pop-ups kept
+  their top off-screen on the Fire). Tests: offline.test.mjs adds Android phone + Chromebook (nothing) and Fire Chrome/Silk cases.
 - **iPads only.** A tiny head script sets `CJ_IPAD` (UA has iPad, or Macintosh + touch = iPadOS) and only then adds the manifest
   (`app.webmanifest`, icons `home/icon-180/192/512.png` made from the logo), apple-touch-icon and the Home Screen meta tags. Main script
   "OFFLINE (iPad)" block: `CJ_STANDALONE` (opened from the Home Screen), `CJ_OFFLINE_ON`, `offPrepare`, `offRender`, `offOpen`/`offFill`

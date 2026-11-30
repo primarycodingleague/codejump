@@ -6,6 +6,10 @@ import { readFileSync, existsSync } from 'node:fs';
 import { join, extname, dirname } from 'node:path';
 import { ROOT, ok, done, browser, sleep, require } from './lib.mjs';
 
+const FIRE_UA = 'Mozilla/5.0 (Linux; Android 14; KFRASWI) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+const FIRE_SILK_UA = 'Mozilla/5.0 (Linux; Android 11; KFTRWI) AppleWebKit/537.36 (KHTML, like Gecko) Silk/131.3.1 like Chrome/131.0.0.0 Safari/537.36';
+const PHONE_UA = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36';
+const CROS_UA = 'Mozilla/5.0 (X11; CrOS x86_64 14541.0.0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
 const IPAD_UA = 'Mozilla/5.0 (iPad; CPU OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1';
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.wasm': 'application/wasm',
   '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.glb': 'model/gltf-binary', '.webmanifest': 'application/manifest+json' };
@@ -60,6 +64,33 @@ const list = JSON.parse(readFileSync(join(ROOT, 'offline.json'), 'utf8'));
   const r = await page.evaluate(async () => ({ on: CJ_OFFLINE_ON, manifest: !!document.querySelector('link[rel=manifest]'), touch: !!document.querySelector('link[rel=apple-touch-icon]'),
     btn: !document.getElementById('h-offline').classList.contains('hide'), sw: (await navigator.serviceWorker.getRegistrations()).length, caches: (await caches.keys()).length }));
   ok(!r.on && !r.manifest && !r.touch && !r.btn && r.sw === 0 && r.caches === 0, 'a laptop gets no Home Screen app, no offline helper and no Use offline button');
+  await ctx.close();
+}
+
+// ── Android phones and Chromebooks: nothing changes either ──
+for (const [ua, who] of [[PHONE_UA, 'an Android phone'], [CROS_UA, 'a Chromebook']]) {
+  const ctx = await newCtx({ userAgent: ua, hasTouch: true });
+  const page = await open(ctx);
+  await sleep(800);
+  const r = await page.evaluate(async () => ({ on: CJ_OFFLINE_ON, manifest: !!document.querySelector('link[rel=manifest]'), btn: !document.getElementById('h-offline').classList.contains('hide'), sw: (await navigator.serviceWorker.getRegistrations()).length }));
+  ok(!r.on && !r.manifest && !r.btn && r.sw === 0, who + ' gets no offline helper');
+  await ctx.close();
+}
+
+// ── an Amazon Fire tablet (Chrome, then Silk): the app details, an Install button when Chrome offers one, Android steps ──
+for (const [ua, who] of [[FIRE_UA, 'Chrome'], [FIRE_SILK_UA, 'Silk']]) {
+  const ctx = await newCtx({ userAgent: ua, hasTouch: true });
+  const page = await open(ctx);
+  await page.waitForFunction(async () => (await navigator.serviceWorker.getRegistrations()).length === 1, null, { timeout: 10000 });
+  const r = await page.evaluate(() => ({ on: CJ_OFFLINE_ON, dev: CJ_OFFDEV, manifest: document.querySelector('link[rel=manifest]')?.getAttribute('href'), btn: document.getElementById('h-offline').textContent.trim() }));
+  ok(r.on && r.dev === 'tablet' && r.manifest === 'app.webmanifest' && r.btn === 'Use offline', `a Fire tablet in ${who} gets the app details and a Use offline button`);
+  // Chrome's own install offer
+  await page.evaluate(() => { const e = new Event('beforeinstallprompt', { cancelable: true }); e.prompt = () => { window._prompted = true; }; e.userChoice = Promise.resolve({ outcome: 'accepted' }); window.dispatchEvent(e); });
+  await page.click('#h-offline');
+  const txt = await page.textContent('#offline-modal');
+  ok(/Add to Home screen/.test(txt) && /this tablet/.test(txt) && !/Safari/.test(txt) && /still need the internet/.test(txt) && /Amazon Fire/.test(txt), `it gives the Android steps, not the iPad ones (${who})`);
+  await page.click('[data-off="install"]');
+  ok(await page.evaluate(() => window._prompted === true), `Install CodeJump opens the browser's own install box (${who})`);
   await ctx.close();
 }
 

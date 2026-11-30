@@ -10,6 +10,10 @@ const FIRE_UA = 'Mozilla/5.0 (Linux; Android 14; KFRASWI) AppleWebKit/537.36 (KH
 const FIRE_SILK_UA = 'Mozilla/5.0 (Linux; Android 11; KFTRWI) AppleWebKit/537.36 (KHTML, like Gecko) Silk/131.3.1 like Chrome/131.0.0.0 Safari/537.36';
 const PHONE_UA = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36';
 const CROS_UA = 'Mozilla/5.0 (X11; CrOS x86_64 14541.0.0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+const MAC_SAFARI_UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Safari/605.1.15';
+const MAC_CHROME_UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+const MAC_FF_UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:132.0) Gecko/20100101 Firefox/132.0';
+const WIN_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
 const IPAD_UA = 'Mozilla/5.0 (iPad; CPU OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1';
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.wasm': 'application/wasm',
   '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.glb': 'model/gltf-binary', '.webmanifest': 'application/manifest+json' };
@@ -68,7 +72,7 @@ const list = JSON.parse(readFileSync(join(ROOT, 'offline.json'), 'utf8'));
 }
 
 // ── Android phones and Chromebooks: nothing changes either ──
-for (const [ua, who] of [[PHONE_UA, 'an Android phone'], [CROS_UA, 'a Chromebook']]) {
+for (const [ua, who] of [[PHONE_UA, 'an Android phone'], [CROS_UA, 'a Chromebook'], [WIN_UA, 'a Windows PC']]) {
   const ctx = await newCtx({ userAgent: ua, hasTouch: true });
   const page = await open(ctx);
   await sleep(800);
@@ -91,6 +95,23 @@ for (const [ua, who] of [[FIRE_UA, 'Chrome'], [FIRE_SILK_UA, 'Silk']]) {
   ok(/Add to Home screen/.test(txt) && /this tablet/.test(txt) && !/Safari/.test(txt) && /still need the internet/.test(txt) && /Amazon Fire/.test(txt), `it gives the Android steps, not the iPad ones (${who})`);
   await page.click('[data-off="install"]');
   ok(await page.evaluate(() => window._prompted === true), `Install CodeJump opens the browser's own install box (${who})`);
+  await ctx.close();
+}
+
+// ── a Mac: Safari's Add to Dock (separate saves), Chrome's Install, Firefox can't ──
+for (const [ua, who, want] of [[MAC_SAFARI_UA, 'Safari', /Add to Dock/], [MAC_CHROME_UA, 'Chrome', /Install page as app/], [MAC_FF_UA, 'Firefox', /Firefox can.t do this/]]) {
+  const ctx = await newCtx({ userAgent: ua });
+  const page = await open(ctx);
+  await page.waitForFunction(async () => (await navigator.serviceWorker.getRegistrations()).length === 1, null, { timeout: 10000 });
+  const r = await page.evaluate(() => ({ on: CJ_OFFLINE_ON, dev: CJ_OFFDEV, btn: document.getElementById('h-offline').textContent.trim() }));
+  ok(r.on && r.dev === 'Mac' && r.btn === 'Use offline', `a Mac in ${who} gets a Use offline button`);
+  if (who === 'Chrome') await page.evaluate(() => { const e = new Event('beforeinstallprompt', { cancelable: true }); e.prompt = () => { window._prompted = true; }; e.userChoice = Promise.resolve({ outcome: 'accepted' }); window.dispatchEvent(e); });
+  await page.click('#h-offline');
+  const txt = await page.textContent('#offline-modal');
+  ok(want.test(txt) && /Mac/.test(txt) && !/Home Screen/.test(txt) && (who === 'Safari') === /keeps its own saves/.test(txt), `it gives the ${who} steps for a Mac`);
+  if (who === 'Chrome') { await page.click('[data-off="install"]'); ok(await page.evaluate(() => window._prompted === true), 'Install CodeJump opens Chrome\'s install box on a Mac'); }
+  await sleep(1500);
+  ok((await page.evaluate(async () => (await caches.keys()).filter(k => /^cj-app-/.test(k)).length)) === 0, `the browser itself does not download the offline copy (${who})`);
   await ctx.close();
 }
 

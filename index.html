@@ -9,15 +9,17 @@
 <meta name="apple-mobile-web-app-title" content="CodeJump">
 <title>CodeJump</title>
 <script>
-// Tablets only (iPads, Amazon Fire and other Android tablets): CodeJump can go on the Home Screen and work with no internet
-// (see "OFFLINE (tablets)" in the main script). Laptops, Chromebooks and phones get none of this: no app manifest, no Home
+// Tablets (iPads, Amazon Fire and other Android tablets) and Macs: CodeJump can go on the Home Screen / Dock and work with no
+// internet (see "OFFLINE (tablets)" in the main script). Windows PCs, Chromebooks and phones get none of this: no app manifest, no Home
 // Screen tags, no offline helper.
 var CJ_IPAD=(function(){try{var u=navigator.userAgent||'';return /iPad/.test(u)||(/Macintosh/.test(u)&&navigator.maxTouchPoints>1);}catch(e){return false;}})();
 // an Android tablet: Android without "Mobile" (phones have it), a Fire tablet (Silk, or a KF… model code), or Chrome's
 // "desktop site" on an Android tablet (Linux, a touch screen, not a Chromebook)
 var CJ_ATAB=(function(){try{var u=navigator.userAgent||'';if(CJ_IPAD||/CrOS/.test(u))return false;
   return (/Android/.test(u)&&!/Mobile/.test(u))||/Silk|Kindle|; KF[A-Z]{2,}/.test(u)||(/X11; Linux/.test(u)&&navigator.maxTouchPoints>1&&!matchMedia('(pointer:fine)').matches);}catch(e){return false;}})();
-var CJ_OFFDEV=CJ_IPAD?'iPad':CJ_ATAB?'tablet':'';
+// a Mac (not an iPad pretending to be one): Safari's Add to Dock, or Chrome/Edge's Install
+var CJ_MAC=(function(){try{return !CJ_IPAD&&/Macintosh/.test(navigator.userAgent||'')&&!(navigator.maxTouchPoints>1);}catch(e){return false;}})();
+var CJ_OFFDEV=CJ_IPAD?'iPad':CJ_ATAB?'tablet':CJ_MAC?'Mac':'';
 if(CJ_OFFDEV&&/^https?:$/.test(location.protocol))(function(h){function add(t,a){var e=document.createElement(t);for(var k in a)e.setAttribute(k,a[k]);h.appendChild(e);}
   add('link',{rel:'manifest',href:'app.webmanifest'});add('link',{rel:'apple-touch-icon',href:'home/icon-180.png'});
   add('meta',{name:'apple-mobile-web-app-capable',content:'yes'});add('meta',{name:'mobile-web-app-capable',content:'yes'});
@@ -1983,7 +1985,7 @@ body.pv-on.pv-run.turtle-mode #turtle-right{width:100%;flex:1 1 auto;}
         <a href="https://www.primarycodingclubs.co.uk" target="_blank" rel="noopener" title="Primary Coding Clubs"><span class="pcc-mark" role="img" aria-label="Primary Coding Clubs"></span></a>
       </div>
       <nav class="hm-nav" aria-label="CodeJump">
-        <button id="h-offline" class="hm-offline hide" title="Use CodeJump without Wi-Fi on this tablet"><svg class="ic"><use href="#i-offline"></use></svg> <span>Use offline</span></button>
+        <button id="h-offline" class="hm-offline hide" title="Use CodeJump without Wi-Fi"><svg class="ic"><use href="#i-offline"></use></svg> <span>Use offline</span></button>
         <button id="h-a11y" class="hm-round" title="Accessibility options" aria-label="Accessibility options"><svg class="ic"><use href="#i-access"></use></svg></button>
         <div id="home-account"></div>
       </nav>
@@ -4832,7 +4834,7 @@ function offPrepare(){if(offBusy)return offBusy;offErr='';
     offSaveInfo(list);
     return cur?'updated':'first';
   })().catch(e=>{const m=String(e&&(e.message||e));try{console.warn('offline copy:',m);}catch(_){}
-    offErr=/quota|space/i.test(String(e&&e.name)+m)?(OFFDEV==='iPad'?'This iPad is out of space. Free up about 50 MB (Settings, General, iPad Storage) and try again.':'This tablet is out of space. Free up about 50 MB (Settings, Storage) and try again.'):
+    offErr=/quota|space/i.test(String(e&&e.name)+m)?(OFFDEV==='iPad'?'This iPad is out of space. Free up about 50 MB (Settings, General, iPad Storage) and try again.':OFFDEV==='Mac'?'This Mac is out of space. Free up about 50 MB and try again.':'This tablet is out of space. Free up about 50 MB (Settings, Storage) and try again.'):
       /internet|network/i.test(m)?m:'The download stopped part way. It will carry on next time you open CodeJump with internet.';
     throw new Error(offErr);}).finally(()=>{offBusy=null;offProg=null;offRender();});
   return offBusy;}
@@ -4856,7 +4858,17 @@ function offFill(m){const info=offInfo(),busy=!!offProg,pct=offPct();
   const needNet='<div class="off-note">With no internet, every lab, saving on this '+OFFDEV+', the lessons and the Teacher Guide all work. Signing in, handing in, share links and working together still need the internet.</div>';
   let h='<div class="ks1-modal-box off-box"><h3>'+ksvg('i-offline')+' Use CodeJump without Wi-Fi</h3>';
   if(!CJ_STANDALONE){
-    if(OFFDEV==='iPad')h+='<p class="ks1-modal-sub" style="text-align:center">Put CodeJump on this iPad\'s Home Screen and it works with no internet, even where the school Wi-Fi blocks it.</p>'+
+    if(OFFDEV==='Mac'){const u=navigator.userAgent,edge=/Edg\//.test(u),chrome=!edge&&/Chrome\//.test(u),ff=/Firefox\//.test(u),safari=!edge&&!chrome&&!ff;
+      h+='<p class="ks1-modal-sub" style="text-align:center">Put CodeJump in this Mac\'s Dock and it works with no internet, even where the school Wi-Fi blocks it.</p>'+
+      (offInstall?'<div class="off-btns" style="justify-content:center;margin:4px 0 10px"><button data-off="install">'+ksvg('i-offline')+' Install CodeJump</button></div><p class="ks1-modal-sub" style="text-align:center">Click <b>Install CodeJump</b>, then <b>Install</b>. Or follow the steps:</p>':'')+
+      (ff?'<div class="off-note">Firefox can\'t do this. Open codejump.co.uk in <b>Safari</b> or <b>Chrome</b> and click <b>Use offline</b> there.</div>':
+      '<ol class="off-steps">'+(safari?'<li>In Safari\'s menu bar, choose <b>File</b>, then <b>Add to Dock</b> (it needs macOS Sonoma or later), then click <b>Add</b>.</li>':
+        chrome?'<li>Click Chrome\'s <b>&#8942;</b> menu (top right), choose <b>Cast, save and share</b>, then <b>Install page as app</b> (or click the install icon at the right of the address bar), then <b>Install</b>.</li>':
+        '<li>Click Edge\'s <b>&#8943;</b> menu (top right), choose <b>Apps</b>, then <b>Install this site as an app</b>, then <b>Install</b>.</li>')+
+      '<li>Open CodeJump from its new icon in the Dock <b>while you still have internet</b>. It copies itself onto the Mac (about '+((info&&info.mb)||45)+' MB). Wait until the button at the top says <b>Ready offline</b>.</li>'+
+      '<li>That\'s it. From now on, open CodeJump from the Dock, with or without Wi-Fi. It updates itself whenever it has internet.</li></ol>'+
+      (safari?'<div class="off-note"><b>Your saved projects:</b> the Dock app keeps its own saves, separate from Safari\'s. Projects saved here in Safari won\'t appear in it, so always use the Dock icon. To move a project across, save it to your CodeJump cloud account in Safari, then open it from the cloud in the app.</div>':''))+needNet;}
+    else if(OFFDEV==='iPad')h+='<p class="ks1-modal-sub" style="text-align:center">Put CodeJump on this iPad\'s Home Screen and it works with no internet, even where the school Wi-Fi blocks it.</p>'+
       '<ol class="off-steps"><li>Tap the <b>Share</b> button '+ksvg('i-share')+' at the top of Safari.</li><li>Choose <b>Add to Home Screen</b>, then tap <b>Add</b>.</li>'+
       '<li>Open CodeJump from its new icon <b>while you still have internet</b>. It copies itself onto the iPad (about '+((info&&info.mb)||31)+' MB). Wait until the button at the top says <b>Ready offline</b>.</li>'+
       '<li>That\'s it. From now on, open CodeJump from the icon, with or without Wi-Fi. It updates itself whenever it has internet.</li></ol>'+
@@ -8907,9 +8919,10 @@ function teacherGuideHTML(){return `<div class="tg-doc">
   <ul><li>Work auto-saves as a draft; pupils can Save named games and Resume drafts.</li><li>Share by link, downloadable playable file, or level file — no account needed.</li><li>Nothing leaves the device unless a pupil chooses to share a link or save to the cloud.</li></ul>
  <h3> Accessibility</h3>
  <p>Tap the <b>Accessibility options</b> button (the round person button at the top of the home screen, or in the Key Stage 1 Stage) to switch on an <b>easy-to-read dyslexia-friendly font</b>, <b>bigger text</b>, <b>high contrast</b>, <b>reduced motion</b>, or <b>read-aloud</b>. Choices are remembered on the device and apply across all key stages.</p>
- <h3>Tablets without Wi-Fi</h3>
+ <h3>Tablets and Macs without Wi-Fi</h3>
  <p>On an iPad, CodeJump can go on the Home Screen and then works with <b>no internet</b>, which helps where a school network blocks it. Once per iPad, on a network that doesn't block CodeJump (home Wi-Fi or a phone hotspot): open codejump.co.uk in Safari, tap <b>Use offline</b> at the top of the home page and follow the steps (Share, <b>Add to Home Screen</b>, then open the new icon and wait until it says <b>Ready offline</b>, about 45 MB). After that, open CodeJump from the icon. Every lab, saving on the iPad, the lessons and this guide work offline; signing in, handing in, share links and working together still need the internet, and the Critter Lab video guides don't play offline. It updates itself whenever it has internet. The Home Screen app keeps its <b>own saves</b>, separate from Safari's, so pupils should always use the icon. </p>
- <p><b>Amazon Fire and Android tablets</b> work the same way: open codejump.co.uk in <b>Chrome</b> (on a Fire tablet, Chrome from the Google Play Store if it is installed, or the Silk browser), tap <b>Use offline</b>, then <b>Install CodeJump</b> (or the browser menu, <b>Add to Home screen</b>), open the new icon with internet and wait for <b>Ready offline</b>. On Android the app and Chrome share their saves. Laptops, Chromebooks and phones use the website as normal.</p>
+ <p><b>Amazon Fire and Android tablets</b> work the same way: open codejump.co.uk in <b>Chrome</b> (on a Fire tablet, Chrome from the Google Play Store if it is installed, or the Silk browser), tap <b>Use offline</b>, then <b>Install CodeJump</b> (or the browser menu, <b>Add to Home screen</b>), open the new icon with internet and wait for <b>Ready offline</b>. On Android the app and Chrome share their saves.</p>
+ <p><b>Macs</b> can do it too: in <b>Safari</b> choose <b>File, Add to Dock</b> (macOS Sonoma or later), or in <b>Chrome</b> or <b>Edge</b> click <b>Use offline</b> then <b>Install CodeJump</b>. Open CodeJump from the Dock with internet once and wait for <b>Ready offline</b>. As on an iPad, Safari's Dock app keeps its own saves. Windows PCs, Chromebooks and phones use the website as normal.</p>
   <h3>Troubleshooting</h3>
  <ul><li><b>No sound?</b> Tap once to start audio (a browser rule), and check the speaker buttons.</li><li><b>A lab won’t open?</b> It now says why. <b>Can’t show 3D</b>: the Robot, Critter and Build Labs and the 3D World need 3D graphics (WebGL), so use an up-to-date Chrome, Edge or Safari and switch on “hardware acceleration” in the browser’s settings; some older laptops and remote desktops can’t. <b>Couldn’t download</b> or <b>blocks editor couldn’t load</b>: ask your IT team to allow <b>codejump.co.uk</b> and <b>unpkg.com</b> (and codejump-cloud.primarycodingleague.workers.dev for accounts and sharing).</li><li><b>Can't press Play?</b> Add a Finish — every game needs one.</li><li><b>Lost work?</b> Use “Resume your last game” on the home screen.</li><li><b>Code won't run?</b> Coding blocks only run in Key Stage 2 games.</li></ul>
   <h3>Curriculum links</h3>
@@ -11199,8 +11212,9 @@ loop();
 // ═══════════════════════════════════════════════════════════════════════
 // WHAT'S NEW — shown once per update (tracked in localStorage)
 // ═══════════════════════════════════════════════════════════════════════
-const CJ_VERSION='2026.11.30';
+const CJ_VERSION='2026.11.30.2';
 const CJ_WHATSNEW=[
+ "Offline: CodeJump now works without Wi-Fi on a Mac too. Click Use offline at the top of the home page and follow the steps.",
  "Offline: CodeJump now works without Wi-Fi on Amazon Fire and Android tablets too. Tap Use offline at the top of the home page and follow the steps.",
  "New: the Print Lab! Design real things to 3D print: drag shapes onto a build plate, size them in millimetres, cut holes, add parts like hinges and gears, then Check & print and download it for a 3D printer. Key Stage 2 and 3.",
  "Print Lab challenges tick themselves as you design, and you can build a design together live (Share, then Collaborate). Teachers: 18 ready-made lessons in the Maple Street Makers unit.",
@@ -11217,7 +11231,7 @@ const CJ_WHATSNEW=[
  "Teachers: 18 ready-made Web Lab lessons (the Hollybrook Web Team, Years 3–6), each with a plan, slides and a starter whose goals tick themselves."
 ];
 // lines starting "iPads:" are only shown on iPads, and "Offline:" lines only on tablets (the offline mode is tablet-only)
-function cjWhatsNewLines(){const ipad=typeof CJ_IPAD!=='undefined'&&CJ_IPAD,tab=typeof CJ_OFFDEV!=='undefined'&&!!CJ_OFFDEV;return CJ_WHATSNEW.filter(t=>!(/^iPads:/.test(t)&&!ipad)&&!(/^Offline:/.test(t)&&!tab));}
+function cjWhatsNewLines(){const ipad=typeof CJ_IPAD!=='undefined'&&CJ_IPAD,tab=typeof CJ_OFFDEV!=='undefined'&&!!CJ_OFFDEV;return CJ_WHATSNEW.filter(t=>!(/^iPads:/.test(t)&&!ipad)&&!(/^Offline:/.test(t)&&!tab));} // tab = any device with the offline mode (tablets and Macs)
 function showWhatsNew(){
   document.getElementById('wn-ver').textContent='Updated '+CJ_VERSION.replace(/\./g,'·');
   document.getElementById('wn-list').innerHTML=cjWhatsNewLines().map(t=>'<li>'+t+'</li>').join('');

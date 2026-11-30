@@ -546,6 +546,11 @@ children, by Primary Coding League in partnership with Primary Coding Clubs.
   Chrome fires `beforeinstallprompt` (kept in `offInstall`). Android's installed app shares Chrome's storage (no separate-saves note).
   What's New lines starting `Offline:` show only on tablets. `.ks1-modal` now scrolls with its box `margin:auto` (tall pop-ups kept
   their top off-screen on the Fire). Tests: offline.test.mjs adds Android phone + Chromebook (nothing) and Fire Chrome/Silk cases.
+- **Macs too (30 Nov 2026, branch `claude/mac-offline`, CJ_VERSION 2026.11.30.2)** — Charlie chose "Macs only" (not Windows/Chromebooks).
+  `CJ_MAC` = Macintosh UA without touch (an iPad's desktop UA has touch); `CJ_OFFDEV` 'Mac'. Steps per browser: Safari File → Add to Dock
+  (macOS Sonoma+; its Dock app keeps separate saves, like the iPad note), Chrome ⋮ → Cast, save and share → Install page as app (plus the
+  Install CodeJump button from `beforeinstallprompt`), Edge ⋯ → Apps → Install this site as an app, Firefox = "can't, use Safari or
+  Chrome". Tests: Mac Safari/Chrome/Firefox cases and a Windows PC getting nothing.
 - **iPads only.** A tiny head script sets `CJ_IPAD` (UA has iPad, or Macintosh + touch = iPadOS) and only then adds the manifest
   (`app.webmanifest`, icons `home/icon-180/192/512.png` made from the logo), apple-touch-icon and the Home Screen meta tags. Main script
   "OFFLINE (iPad)" block: `CJ_STANDALONE` (opened from the Home Screen), `CJ_OFFLINE_ON`, `offPrepare`, `offRender`, `offOpen`/`offFill`

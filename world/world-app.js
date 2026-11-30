@@ -526,19 +526,32 @@ export function mount(root, host) {
       zoom: { controls: true, wheel: true, startScale: touchy ? 0.85 : 0.75, maxScale: 2.5, minScale: 0.35, scaleSpeed: 1.1 },
       grid: { spacing: 24, length: 3, colour: 'rgba(255,255,255,0.08)', snap: true }
     });
-    // Variables: Blockly's own blocks, then show / hide variable for the newest one
+    // Variables: Make a variable, set / change, then show / hide variable (for a number variable, not a thing the world makes),
+    // then the variables to read. Things the world makes (player, tree1…) come last, after the number variables.
     ws.registerToolboxCategoryCallback('W3_VARIABLE', w => {
       const list = Blockly.Variables.flyoutCategory(w);
-      const vs = w.getVariablesOfType('');
-      if (vs.length) {
-        const v = vs[vs.length - 1];
+      const things = new Set();
+      for (const blk of w.getAllBlocks(false)) if (WB.MAKERS.includes(blk.type)) { const f = blk.getField('VAR'), x = f && f.getVariable && f.getVariable(); if (x) things.add(x.getId()); }
+      const nums = w.getVariablesOfType('').filter(v => !things.has(v.getId()));
+      const typeOf = el => el.getAttribute && el.getAttribute('type');
+      const fieldId = el => { const f = el.querySelector && el.querySelector('field[name="VAR"]'); return f ? f.getAttribute('id') : null; };
+      // the "get" blocks: number variables first
+      const gets = list.filter(el => typeOf(el) === 'variables_get'), rest = list.filter(el => typeOf(el) !== 'variables_get');
+      gets.sort((x, y) => (things.has(fieldId(x)) ? 1 : 0) - (things.has(fieldId(y)) ? 1 : 0));
+      const shows = [];
+      const v = nums.find(x => /score/i.test(x.name)) || nums[0];
+      if (v) {
+        // set / change use that variable too (Blockly picks the newest, which is often a thing like prize)
+        for (const el of rest) { const f = el.querySelector && el.querySelector('field[name="VAR"]'); if (f) { f.setAttribute('id', v.getId()); f.textContent = v.name; } }
         for (const t of ['w3_show_var', 'w3_hide_var']) {
-          const el = Blockly.utils.xml.createElement('block'); el.setAttribute('type', t); el.setAttribute('gap', '8');
+          const el = Blockly.utils.xml.createElement('block'); el.setAttribute('type', t); el.setAttribute('gap', t === 'w3_hide_var' ? '24' : '8');
           const f = Blockly.utils.xml.createElement('field'); f.setAttribute('name', 'VAR'); f.setAttribute('id', v.getId()); f.textContent = v.name; el.appendChild(f);
-          list.push(el);
+          shows.push(el);
         }
+      } else {
+        const lab = Blockly.utils.xml.createElement('label'); lab.setAttribute('text', 'Make a variable (like score) to show it on the screen'); shows.push(lab);
       }
-      return list;
+      return rest.concat(shows, gets);
     });
     // any value can go in any socket, like CodeJump's other editors (the runtime turns values into numbers/colours)
     try { ws.connectionChecker.doTypeChecks = () => true; } catch (e) { /* older Blockly */ }

@@ -17,6 +17,9 @@ await page.evaluate(() => {
   B.serialization.blocks.append(json, ws);
 });
 await sleep(2500);
+const fly = await page.evaluate(() => { const ws = worldApp._ws(), tb = ws.getToolbox(); tb.clearSelection(); tb.setSelectedItem(tb.getToolboxItems().find(i => i.getName && i.getName() === 'Variables'));
+  const t = ws.getFlyout().getWorkspace().getTopBlocks(true).map(b => b.type + ':' + (b.getField('VAR') ? b.getField('VAR').getText() : '')); tb.clearSelection(); return t; });
+ok(fly.indexOf('w3_show_var:score') === 2 && fly.indexOf('w3_hide_var:score') === 3 && fly[0] === 'variables_set:score', 'Variables shows "show variable score" near the top, for a number variable (not a thing like prize): ' + fly.slice(0, 5));
 ok(await page.evaluate(() => [...document.querySelectorAll('.w3-mon')].map(m => m.dataset.n).join()) === 'score,high score,lives,#timer', 'before Run, the setup shows score, high score, lives and the timer together');
 // drag the lives box to the bottom right, tap score to make it big
 const lives = page.locator('.w3-mon[data-n="lives"]'), score = page.locator('.w3-mon[data-n="score"]');

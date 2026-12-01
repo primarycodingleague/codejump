@@ -74,6 +74,7 @@ ok(errs.length === 0, 'no errors from the program' + (errs.length ? ': ' + errs.
   const T2 = async n => { for (let i = 0; i < n; i++) { w2.tick(); await new Promise(r => setTimeout(r, 0)); } };
   const wsv = new Blockly.Workspace();
   const vs = ['score', 'high score', 'lives'].map(n => wsv.createVariable(n));
+  vs.push(wsv.createVariable('tree9')); // a variable no block uses (left over from the starter) mustn't stop the others being read
   const vf = v => ({ VAR: { id: v.getId() } });
   const N = n => ({ shadow: { type: 'math_number', fields: { NUM: n } } });
   const chain = list => list.reduceRight((next, b) => next ? Object.assign({}, b, { next: { block: next } }) : b, null);
@@ -91,6 +92,7 @@ ok(errs.length === 0, 'no errors from the program' + (errs.length ? ': ' + errs.
   await w2.run(code2); await T2(30);
   ok(JSON.stringify(w2.monitors()) === JSON.stringify(['score', 'high score', '#timer']), 'three things show at once (score, high score, timer); hidden lives went away: ' + w2.monitors());
   ok(w2.vars().score === 7 && w2.vars()['high score'] === 7, 'the program sets the high score');
+  ok('tree9' in w2.vars(), 'a variable no block uses is still there, so the others can be shown');
   ok(w2.timer() > 0.3, 'the timer counts: ' + w2.timer());
   w2.stop(); await w2.run(code2); await T2(5);
   ok(w2.vars()['high score'] === 7 && w2.vars().score === 7, 'the high score lasts into the next run (the score starts again from 0)');

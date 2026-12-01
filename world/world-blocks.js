@@ -310,6 +310,10 @@ export function compile(Blockly, gen, ws) {
   // let the runtime read the program's variables (shown by lesson goals such as "tickets reaches 5")
   const vars = ws.getAllVariables ? ws.getAllVariables() : ws.getVariableMap().getAllVariables();
   const named = vars.filter(x => !x.type).map(x => gen.quote_(x.name) + ': ' + gen.nameDB_.getName(x.getId(), Blockly.Names.NameType.VARIABLE));
+  // Blockly only declares the variables some block uses; declare every one, so reading an unused one (like tree1 from
+  // the starter) can't stop the others being read (the boxes on the screen, lesson goals) or carried on
+  const ids = vars.filter(x => !x.type).map(x => gen.nameDB_.getName(x.getId(), Blockly.Names.NameType.VARIABLE));
+  if (ids.length) code = `var ${ids.join(', ')};\n` + code;
   if (named.length) code += `__vars(() => ({ ${named.join(', ')} }));\n`;
   // values from the last run carry on (a high score lasts), before any "when Run is clicked" starts
   for (const x of vars.filter(x => !x.type)) { const id = gen.nameDB_.getName(x.getId(), Blockly.Names.NameType.VARIABLE), q = gen.quote_(x.name); code += `${id} = __kept(${q}) !== undefined ? __kept(${q}) : 0;\n`; } // a new variable starts at 0, as in Scratch

@@ -9550,7 +9550,7 @@ async function exportPlayableHTML(){
 function shareSelfURL(){return location.href.split('#')[0];}
 // — Copy Link —
 function copyText(url,msg){if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(url).then(()=>toast(msg,'#10b981')).catch(()=>prompt('Copy this link:',url));}else prompt('Copy this link:',url);}
-async function copyShareLink(){
+async function copyShareLink(){let cloudFailed=false;
   // Cloud short link — a tiny URL that works for ANY project (even big ones with drawings).
   if(typeof cloudOn==='function'&&cloudOn()){
     try{
@@ -9558,11 +9558,14 @@ async function copyShareLink(){
       const d=await cloudApi('/share',{payload:buildPayload()});
  copyText(shareBaseURL()+'?s='+d.code,'Share link copied! ');
       return;
-    }catch(e){ /* fall back to an embedded link below */ }
+    }catch(e){cloudFailed=true; /* fall back to an embedded link below */ }
   }
   // Fallback (cloud off / failed): pack the project into the URL — only OK for small projects.
   const url=shareBaseURL()+'?lvl='+encodeURIComponent(payloadCode());
-  if(url.length>7000){toast('This project is too big for a link here — use Save or share the file.','#f59e0b');return;}
+  if(url.length>7000){
+    // the cloud couldn't be reached (often a school filter blocking it): say so, rather than blaming the project's size
+    if(cloudFailed){cjAlert('CodeJump couldn\u2019t reach its cloud to make a short link, and this project is too big to fit in a link on its own. Your network may be blocking it (school filters often do). Try again on home Wi-Fi or a phone hotspot, or ask your IT team to allow codejump-cloud.primarycodingleague.workers.dev. For now, use Save Level File to share it as a file.','Couldn\u2019t make a link');return;}
+    toast('This project is too big for a link here. Use Save Level File to share it as a file.','#f59e0b');return;}
  copyText(url,'Share link copied! ');
 }
 // — Import (.codejump or baked .html) —

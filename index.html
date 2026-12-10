@@ -5857,12 +5857,32 @@ const ST_SOUNDS={
 const ST_SOUND_KEYS=Object.keys(ST_SOUNDS);
 function stSoundOptions(){return ST_SOUND_KEYS.map(k=>[k,k]);}
 function stPlaySound(name){const ac=stAudioCtx();if(!ac)return 0.2;return (ST_SOUNDS[name]||ST_SOUNDS.pop)(ac,ac.currentTime);}
+// ── Music: notes, drums and instruments (synthesized, like the sounds). One beat lasts 60 ÷ tempo seconds. ──
+const ST_INSTRUMENTS={piano:{n:'Piano',wave:'triangle',cut:4200,att:0.008,pluck:1.6,vol:0.34},guitar:{n:'Guitar',wave:'sawtooth',cut:1900,att:0.005,pluck:1.2,vol:0.24},elecguitar:{n:'Electric guitar',wave:'square',cut:2600,att:0.01,vol:0.16},bass:{n:'Bass',wave:'triangle',cut:900,att:0.01,pluck:1.4,vol:0.4,oct:-1},sax:{n:'Saxophone',wave:'sawtooth',cut:1300,att:0.05,vol:0.22,vib:5},trumpet:{n:'Trumpet',wave:'sawtooth',cut:3200,att:0.03,vol:0.18},flute:{n:'Flute',wave:'sine',cut:5000,att:0.06,vol:0.3,vib:4},marimba:{n:'Marimba',wave:'sine',cut:6000,att:0.004,pluck:0.5,vol:0.4},organ:{n:'Organ',wave:'square',cut:1800,att:0.02,vol:0.13}};
+const ST_NOTE_NAMES=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+function stNoteOptions(){const o=[];for(let m=48;m<=84;m++)o.push([(m===60?'Middle C':ST_NOTE_NAMES[m%12])+' ('+m+')',String(m)]);return o;}
+function stInstrumentOptions(){return Object.keys(ST_INSTRUMENTS).map(k=>[ST_INSTRUMENTS[k].n,k]);}
+const ST_DRUMS={snare:['Snare drum',(ac,t)=>{stNoise(ac,t,0.14,0.45);stTone(ac,t,220,120,0.1,'triangle',0.25);}],bass:['Bass drum',(ac,t)=>{stTone(ac,t,150,45,0.22,'sine',0.6);}],hihat:['Hi-hat',(ac,t)=>{stNoise(ac,t,0.05,0.22);}],clap:['Hand clap',(ac,t)=>{stNoise(ac,t,0.03,0.4);stNoise(ac,t+0.03,0.09,0.4);}],cowbell:['Cowbell',(ac,t)=>{stTone(ac,t,800,null,0.16,'square',0.16);stTone(ac,t,540,null,0.16,'square',0.14);}],tambourine:['Tambourine',(ac,t)=>{stNoise(ac,t,0.2,0.2);stTone(ac,t,2400,null,0.12,'square',0.05);}],woodblock:['Wood block',(ac,t)=>{stTone(ac,t,1100,700,0.06,'sine',0.4);}]};
+function stDrumOptions(){return Object.keys(ST_DRUMS).map(k=>[ST_DRUMS[k][0],k]);}
+let stTempo=60,stNoteLog=[]; // stNoteLog: what has been played since the flag (sprite, kind, instrument or drum, note, beats) — the lessons' checks read it
+function stBeatSecs(beats){return Math.max(0,beats)*60/Math.max(20,Math.min(500,stTempo));}
+function stLogNote(e){stNoteLog.push(e);if(stNoteLog.length>400)stNoteLog.shift();}
+function stPlayNote(s,midi,beats){const inst=(s&&ST_INSTRUMENTS[s.inst])?s.inst:'piano',secs=stBeatSecs(beats);stLogNote({sprite:s&&s.name,kind:'note',inst,note:midi,beats});
+  const ac=stAudioCtx();if(!ac||secs<=0)return secs;const I=ST_INSTRUMENTS[inst],t=ac.currentTime,f=440*Math.pow(2,(midi+(I.oct||0)*12-69)/12);
+  const o=ac.createOscillator(),g=ac.createGain(),lp=ac.createBiquadFilter();o.type=I.wave;o.frequency.setValueAtTime(f,t);lp.type='lowpass';lp.frequency.value=I.cut;
+  if(I.vib){const l=ac.createOscillator(),lg=ac.createGain();l.frequency.value=I.vib;lg.gain.value=f*0.006;l.connect(lg);lg.connect(o.frequency);l.start(t);l.stop(t+secs+0.1);stSources.push(l);}
+  const end=I.pluck?Math.max(secs,0.35)*I.pluck:secs;g.gain.setValueAtTime(0.0001,t);g.gain.linearRampToValueAtTime(I.vol,t+I.att);
+  if(I.pluck)g.gain.exponentialRampToValueAtTime(0.0001,t+end);else{g.gain.setValueAtTime(I.vol,t+Math.max(I.att,end-0.04));g.gain.linearRampToValueAtTime(0.0001,t+end);}
+  o.connect(lp);lp.connect(g);g.connect(stMasterGain);o.start(t);o.stop(t+end+0.05);stSources.push(o);return secs;}
+function stPlayDrum(s,drum,beats){const k=ST_DRUMS[drum]?drum:'snare';stLogNote({sprite:s&&s.name,kind:'drum',drum:k,beats});const ac=stAudioCtx();if(ac)ST_DRUMS[k][1](ac,ac.currentTime);return stBeatSecs(beats);}
 function stStopSounds(){stSources.forEach(o=>{try{o.stop();}catch(e){}});stSources=[];}
 function stSetVolume(v){stVolume=Math.max(0,Math.min(100,v));if(stMasterGain)stMasterGain.gain.value=stVolume/100;}
 let stLists={}; // global lists (name array)
 let stListShown={};  // which lists show a monitor on the stage
 function stList(n){if(!stLists[n])stLists[n]=[];return stLists[n];}
-const ST_KEYMAP={up:'ArrowUp',down:'ArrowDown',left:'ArrowLeft',right:'ArrowRight',space:'Space',w:'KeyW',a:'KeyA',s:'KeyS',d:'KeyD'};
+const ST_KEYMAP={up:'ArrowUp',down:'ArrowDown',left:'ArrowLeft',right:'ArrowRight',space:'Space'};'abcdefghijklmnopqrstuvwxyz'.split('').forEach(k=>ST_KEYMAP[k]='Key'+k.toUpperCase());'0123456789'.split('').forEach(k=>ST_KEYMAP[k]='Digit'+k);
+// the keys a pupil can choose in "when … key pressed" and "key … pressed?": arrows, space, then every letter and number
+function stKeyOptions(){return[[' up arrow','up'],[' down arrow','down'],[' left arrow','left'],[' right arrow','right'],['␣ space','space']].concat('abcdefghijklmnopqrstuvwxyz'.split('').map(k=>[k.toUpperCase(),k]),'0123456789'.split('').map(k=>[k,k]));}
 function stClamp(s){s.x=Math.max(16,Math.min(CW-16,s.x));s.y=Math.max(16,Math.min(CH-16,s.y));}
 function* stRunSeq(block,s,depth){let b=block;while(b&&stagePlaying){yield* stRunOne(b,s,depth);b=b.getNextBlock();}}
 function* stRunOne(b,s,depth){if(depth>60)return;const t=b.type;const num=f=>{const v=Number(b.getFieldValue(f));return isFinite(v)?v:0;};
@@ -5971,6 +5991,11 @@ function* stRunOne(b,s,depth){if(depth>60)return;const t=b.type;const num=f=>{co
     case'st_play_sound':stPlaySound(b.getFieldValue('SND'));break;
     case'st_play_sound_wait':{let f=Math.round(stPlaySound(b.getFieldValue('SND'))*60);while(f-->0&&stagePlaying)yield 0;break;}
     case'st_stop_sounds':stStopSounds();break;
+    case'st_set_instrument':s.inst=b.getFieldValue('INST');break;
+    case'st_set_tempo':stTempo=Math.max(20,Math.min(500,num('N')||60));break;
+    case'st_play_note':{let f=Math.round(stPlayNote(s,Number(b.getFieldValue('NOTE'))||60,num('BEATS'))*60);while(f-->0&&stagePlaying)yield 0;break;}
+    case'st_play_drum':{let f=Math.round(stPlayDrum(s,b.getFieldValue('DRUM'),num('BEATS'))*60);while(f-->0&&stagePlaying)yield 0;break;}
+    case'st_rest':{stLogNote({sprite:s.name,kind:'rest',beats:num('BEATS')});let f=Math.round(stBeatSecs(num('BEATS'))*60);while(f-->0&&stagePlaying)yield 0;break;}
     case'st_set_volume':stSetVolume(num('N'));break;
     case'st_change_volume':stSetVolume(stVolume+num('N'));break;
     case'st_pen_clear':stPenClear();break;
@@ -6037,6 +6062,7 @@ function stEval(b,s){if(!b)return 0;const t=b.type;const inp=n=>stEval(b.getInpu
     case'st_distance_to':{const p=stTargetPos(s,b.getFieldValue('TARGET'));return Math.round(Math.hypot(p.x-s.x,p.y-s.y));}
     case'st_key_pressed':{const code=ST_KEYMAP[b.getFieldValue('KEY')];return !!(code&&keys[code]);}
     case'st_touching':return stTouching(s,b.getFieldValue('TARGET'));
+    case'st_touching_color':return stTouchingColor(s,b.getFieldValue('COLOR'));
     case'st_compare':{const a=inp('A'),c=inp('B'),op=b.getFieldValue('OP');const numc=stBothNum(a,c),A=numc?stNum(a):a,C=numc?stNum(c):c;return op==='>'?stNum(a)>stNum(c):op==='<'?stNum(a)<stNum(c):A==C;}
     // ── standard Blockly operators ──
     case'math_number':return Number(b.getFieldValue('NUM'))||0;
@@ -6061,6 +6087,28 @@ function stTouching(s,target){if(!stageState||!target||target==='_none')return f
   if(target==='_edge')return s.x<18||s.x>CW-18||s.y<18||s.y>CH-18;
   const o=stageState.sprites.find(o=>o!==s&&o.name===target&&o.visible);if(!o||!s.visible)return false;
   const r1=stHitRadius(s),r2=stHitRadius(o);return Math.hypot(s.x-o.x,s.y-o.y)<(r1+r2);}
+// touching colour: is any part of this sprite's picture over that colour on the stage (backdrop, pen drawing or another sprite)?
+// The stage is drawn without the sprite, the sprite on its own, and the two are compared where the sprite is.
+let stSceneX=null,stMaskX=null,stSceneFor=null,stSceneAt=-1,stFrameNo=0;
+function stTouchingColor(s,hex){const m=/^#?([0-9a-f]{6})$/i.exec(hex||'');if(!stageState||!s||s.visible===false||!m)return false;
+  const R=parseInt(m[1].slice(0,2),16),G=parseInt(m[1].slice(2,4),16),B=parseInt(m[1].slice(4,6),16),T=30;
+  if(!stSceneX){const mk=()=>{const c=document.createElement('canvas');c.width=CW;c.height=CH;return c.getContext('2d',{willReadFrequently:true});};stSceneX=mk();stMaskX=mk();}
+  const h=costumeHalf(s),sc=(s.size||100)/100,x0=Math.max(0,Math.floor(s.x-h.hw*sc)),y0=Math.max(0,Math.floor(s.y-h.hh*sc)),x1=Math.min(CW,Math.ceil(s.x+h.hw*sc)),y1=Math.min(CH,Math.ceil(s.y+h.hh*sc)),w=x1-x0,hh=y1-y0;
+  if(w<=0||hh<=0)return false;
+  const keep=ctx,say=s.say;
+  try{
+    if(stSceneFor!==s||stSceneAt!==stFrameNo){stSceneFor=s;stSceneAt=stFrameNo;ctx=stSceneX;const bd=curBackdrop();ctx.fillStyle='#ffffff';ctx.fillRect(0,0,CW,CH);
+      if(bd.vec){ctx.save();ctx.translate(CW/2,CH/2);vecDrawCached(ctx,bd.vec,1);ctx.restore();}
+      else if(bd.img){const im=backdropImgEl(bd);if(im&&im.complete&&im.naturalWidth)ctx.drawImage(im,0,0,CW,CH);}
+      else{ctx.fillStyle=bd.color||'#bfe3ff';ctx.fillRect(0,0,CW,CH);}
+      if(stPenCanvas)ctx.drawImage(stPenCanvas,0,0);
+      const others=stClones.concat(stageState.sprites.map((o,i)=>({o,i})).sort((a,b)=>((a.o._z||0)-(b.o._z||0))||(a.i-b.i)).map(x=>x.o));
+      others.forEach(o=>{if(o===s||o.visible===false)return;const t=o.say;o.say='';try{drawStageSprite(o,false);}finally{o.say=t;}});}
+    ctx=stMaskX;ctx.clearRect(x0,y0,w,hh);s.say='';drawStageSprite(s,false);
+  }finally{ctx=keep;s.say=say;}
+  const a=stSceneX.getImageData(x0,y0,w,hh).data,k=stMaskX.getImageData(x0,y0,w,hh).data;
+  for(let i=0;i<k.length;i+=4)if(k[i+3]>60&&Math.abs(a[i]-R)<=T&&Math.abs(a[i+1]-G)<=T&&Math.abs(a[i+2]-B)<=T)return true;
+  return false;}
 // touching = two circles; a drawing from the paint editor uses its own size, a built-in character its usual circle
 function stHitRadius(o){const co=curCostume(o),sz=(o.size||100)/100;if(co&&(co.vec||(co.img&&co.res))){const h=costumeHalf(o);return Math.min(h.hw,h.hh)*0.8*sz;}return 22*costumeK(o)*sz;}
 function stTargetPos(s,target){if(target==='_mouse')return{x:stageMouse.x,y:stageMouse.y};
@@ -6162,11 +6210,11 @@ function ks1BumpCheck(){if(!stageState)return;ks1BumpHats.forEach(h=>{const touc
 
 function stageStart(){if(!stageState)return;
   stageSaveCurrent();           // capture the selected sprite's latest edits first
-  stagePlaying=true;stFibers=[];stKeyHats=[];stClickHats=[];stMbBtnHats=[];stMbShakeHats=[];stMbGestureHats=[];stMbLogoHats=[];stMbRadioNumHats=[];stMbRadioStrHats=[];stRadioQ=[];stMbStart=performance.now();stMbTempo=120;stMbSensors=Object.assign({},MB_SENSOR_DEFAULTS);stMbUses={};stMbGestureUsed={};stMbPanelPos=null;_mbPanelDrag=null;_mbTiltState={x:0,y:0};_mbPress=null;_mbSlider=null;ks1TapHats=[];ks1BumpHats=[];ks1MsgHats=[];stPendingPage=null;stRecvHats=[];stCloneHats=[];stBackdropHats=[];stClones=[];stScore=0;stScoreUsed=false;stTimerBase=performance.now();stAnswer='';stFinishAsk();
+  stagePlaying=true;stFibers=[];stKeyHats=[];stClickHats=[];stMbBtnHats=[];stMbShakeHats=[];stMbGestureHats=[];stMbLogoHats=[];stMbRadioNumHats=[];stMbRadioStrHats=[];stRadioQ=[];stMbStart=performance.now();stMbTempo=120;stMbSensors=Object.assign({},MB_SENSOR_DEFAULTS);stMbUses={};stMbGestureUsed={};stMbPanelPos=null;_mbPanelDrag=null;_mbTiltState={x:0,y:0};_mbPress=null;_mbSlider=null;ks1TapHats=[];ks1BumpHats=[];ks1MsgHats=[];stPendingPage=null;stRecvHats=[];stCloneHats=[];stBackdropHats=[];stClones=[];stScore=0;stScoreUsed=false;stTimerBase=performance.now();stAnswer='';stFinishAsk();stTempo=60;stNoteLog=[];stSceneFor=null;
   defineStageBlocks();
   // First pass: build each sprite's headless workspace and collect ALL hats (so broadcasts/clones see every sprite).
   stPenClear();
-  stageState.sprites.forEach(s=>{s._sx=s.x;s._sy=s.y;s._sdir=s.dir;s._svis=s.visible;s._ssize=s.size;s._scostume=s.costumeIdx;s.say='';s.sayT=0;s._deleted=false;s.penDown=false;s.penColor=s.penColor||'#ff0000';s.penSize=s.penSize||4;s._plx=s.x;s._ply=s.y;s.fx={};s._z=0;s.draggable=false;s._mb={leds:Array(25).fill(0),bright:255,group:0,rxNum:0,rxStr:''};s._ks1speed=2;
+  stageState.sprites.forEach(s=>{s._sx=s.x;s._sy=s.y;s._sdir=s.dir;s._svis=s.visible;s._ssize=s.size;s._scostume=s.costumeIdx;s.say='';s.sayT=0;s._deleted=false;s.penDown=false;s.penColor=s.penColor||'#ff0000';s.penSize=s.penSize||4;s._plx=s.x;s._ply=s.y;s.fx={};s._z=0;s.draggable=false;s._mb={leds:Array(25).fill(0),bright:255,group:0,rxNum:0,rxStr:''};s._ks1speed=2;s.inst='piano';
     if(s._ws){try{s._ws.dispose();}catch(e){}s._ws=null;}
     if(keyStage==='ks1'){ks1CollectHats(s);return;} // KS1 runs ScratchJr-style scripts, not Blockly
     if(s.xml){try{const ws=new Blockly.Workspace();Blockly.Xml.domToWorkspace(Blockly.utils.xml.textToDom(s.xml),ws);s._ws=ws; // headless copy so every sprite's scripts run, not just the selected one
@@ -6196,7 +6244,7 @@ function stageStop(){stagePlaying=false;stFibers=[];stKeyHats=[];stClickHats=[];
   stageSetStatus('Stopped. Press Run to start again.');
   if(stageState)stageState.sprites.forEach(s=>{if(s._sx!=null){s.x=s._sx;s.y=s._sy;s.dir=s._sdir;s.visible=(s._svis!==false);s.size=s._ssize||100;if(s._scostume!=null)s.costumeIdx=s._scostume;}s._z=0;s.fx={};s.say='';s.sayT=0;if(s._ws){try{s._ws.dispose();}catch(e){}s._ws=null;}});
 }
-function stageFrame(){if(!stagePlaying||!stageState)return;
+function stageFrame(){if(!stagePlaying||!stageState)return;stFrameNo++;
   // "when key pressed" hats: while a key is held, (re)start its script once it's finished.
   stKeyHats.forEach(h=>{const code=ST_KEYMAP[h.key];if(code&&keys[code]&&!stFibers.some(f=>f.hat===h))stStartScript(h.first,h.s,h);});
  // micro:bit "on button pressed" hats (Akeyboard A, Bkeyboard B)
@@ -7373,7 +7421,7 @@ function defineStageBlocks(){
   if(typeof installBlocklyIconPatch==='function')installBlocklyIconPatch();
   const stmt=(b)=>{b.setPreviousStatement(true);b.setNextStatement(true);};
  Blockly.Blocks['st_when_flag']={init:function(){this.appendDummyInput().appendField(' when green flag clicked');this.setNextStatement(true);this.setColour(120);}};
- Blockly.Blocks['st_when_key']={init:function(){this.appendDummyInput().appendField(' when').appendField(new Blockly.FieldDropdown([[' up arrow','up'],[' down arrow','down'],[' left arrow','left'],[' right arrow','right'],['␣ space','space'],['W','w'],['A','a'],['S','s'],['D','d']]),'KEY').appendField('key pressed');this.setNextStatement(true);this.setColour(45);}};
+ Blockly.Blocks['st_when_key']={init:function(){this.appendDummyInput().appendField(' when').appendField(new Blockly.FieldDropdown(stKeyOptions),'KEY').appendField('key pressed');this.setNextStatement(true);this.setColour(45);}};
  Blockly.Blocks['st_move']={init:function(){this.appendDummyInput().appendField(' move').appendField(new Blockly.FieldNumber(10,-500,500),'N').appendField('steps');stmt(this);this.setColour(210);}};
  Blockly.Blocks['st_turn_r']={init:function(){this.appendDummyInput().appendField(' turn right').appendField(new Blockly.FieldNumber(15,0,360),'N').appendField('degrees');stmt(this);this.setColour(210);}};
  Blockly.Blocks['st_turn_l']={init:function(){this.appendDummyInput().appendField(' turn left').appendField(new Blockly.FieldNumber(15,0,360),'N').appendField('degrees');stmt(this);this.setColour(210);}};
@@ -7394,7 +7442,8 @@ function defineStageBlocks(){
  Blockly.Blocks['st_if_else']={init:function(){this.appendValueInput('COND').appendField(' if');this.appendStatementInput('DO').appendField('then');this.appendStatementInput('ELSE').appendField('else');stmt(this);this.setColour(40);}};
   // Sensing (boolean reporters)
  Blockly.Blocks['st_touching']={init:function(){this.appendDummyInput().appendField(' touching').appendField(new Blockly.FieldDropdown(stTouchOptions),'TARGET').appendField('?');this.setOutput(true,null);this.setColour(200);}};
- Blockly.Blocks['st_key_pressed']={init:function(){this.appendDummyInput().appendField('⌨ key').appendField(new Blockly.FieldDropdown([[' up','up'],[' down','down'],[' left','left'],[' right','right'],['␣ space','space']]),'KEY').appendField('pressed?');this.setOutput(true,null);this.setColour(200);}};
+ Blockly.Blocks['st_touching_color']={init:function(){const fld=(Blockly.FieldColour)?new Blockly.FieldColour('#ff0000'):new Blockly.FieldTextInput('#ff0000');this.appendDummyInput().appendField(' touching colour').appendField(fld,'COLOR').appendField('?');this.setOutput(true,null);this.setColour(200);}};
+ Blockly.Blocks['st_key_pressed']={init:function(){this.appendDummyInput().appendField('⌨ key').appendField(new Blockly.FieldDropdown(stKeyOptions),'KEY').appendField('pressed?');this.setOutput(true,null);this.setColour(200);}};
   // Operators
   Blockly.Blocks['st_compare']={init:function(){this.appendValueInput('A');this.appendDummyInput().appendField(new Blockly.FieldDropdown([['>','>'],['=','='],['<','<']]),'OP');this.appendValueInput('B');this.setInputsInline(true);this.setOutput(true,null);this.setColour(120);}};
   // Score
@@ -7472,6 +7521,12 @@ function defineStageBlocks(){
   // ── Sound ──
  Blockly.Blocks['st_play_sound']={init:function(){this.appendDummyInput().appendField(' play sound').appendField(new Blockly.FieldDropdown(stSoundOptions),'SND');stmt(this);this.setColour(300);}};
  Blockly.Blocks['st_play_sound_wait']={init:function(){this.appendDummyInput().appendField(' play sound').appendField(new Blockly.FieldDropdown(stSoundOptions),'SND').appendField('until done');stmt(this);this.setColour(300);}};
+ // Music
+ Blockly.Blocks['st_play_note']={init:function(){this.appendDummyInput().appendField(' play note').appendField(new Blockly.FieldDropdown(stNoteOptions),'NOTE').appendField('for').appendField(new Blockly.FieldNumber(0.5,0,16,0.05),'BEATS').appendField('beats');stmt(this);this.setColour(150);this.setFieldValue('60','NOTE');}};
+ Blockly.Blocks['st_play_drum']={init:function(){this.appendDummyInput().appendField(' play drum').appendField(new Blockly.FieldDropdown(stDrumOptions),'DRUM').appendField('for').appendField(new Blockly.FieldNumber(0.25,0,16,0.05),'BEATS').appendField('beats');stmt(this);this.setColour(150);}};
+ Blockly.Blocks['st_rest']={init:function(){this.appendDummyInput().appendField(' rest for').appendField(new Blockly.FieldNumber(0.25,0,16,0.05),'BEATS').appendField('beats');stmt(this);this.setColour(150);}};
+ Blockly.Blocks['st_set_instrument']={init:function(){this.appendDummyInput().appendField(' set instrument to').appendField(new Blockly.FieldDropdown(stInstrumentOptions),'INST');stmt(this);this.setColour(150);}};
+ Blockly.Blocks['st_set_tempo']={init:function(){this.appendDummyInput().appendField(' set tempo to').appendField(new Blockly.FieldNumber(60,20,500,1),'N').appendField('beats a minute');stmt(this);this.setColour(150);}};
  Blockly.Blocks['st_stop_sounds']={init:function(){this.appendDummyInput().appendField(' stop all sounds');stmt(this);this.setColour(300);}};
  Blockly.Blocks['st_set_volume']={init:function(){this.appendDummyInput().appendField(' set volume to').appendField(new Blockly.FieldNumber(100,0,100),'N').appendField('%');stmt(this);this.setColour(300);}};
  Blockly.Blocks['st_change_volume']={init:function(){this.appendDummyInput().appendField(' change volume by').appendField(new Blockly.FieldNumber(-10,-100,100),'N');stmt(this);this.setColour(300);}};
@@ -7568,13 +7623,14 @@ const ST_BLOCK_DESC={
   // Looks
   st_say:'Show a speech bubble with your words.',st_say_secs:'Show a speech bubble for a number of seconds.',st_think:'Show a thought bubble.',st_think_secs:'Show a thought bubble for a number of seconds.',st_switch_costume:'Change to a different costume.',st_next_costume:'Change to the next costume.',st_costume_num:'The number of the current costume.',st_switch_backdrop:'Change the stage’s backdrop.',st_next_backdrop:'Change to the next backdrop.',st_backdrop_num:'The number of the current backdrop.',st_change_effect:'Change a graphic effect (ghost or brightness).',st_set_effect:'Set a graphic effect to a value.',st_clear_effects:'Remove all graphic effects.',st_goto_layer:'Bring the sprite to the front or send it to the back.',st_go_layers:'Move the sprite forward or back by some layers.',st_show:'Show the sprite.',st_hide:'Hide the sprite.',st_change_size:'Change the sprite’s size by this much.',st_set_size:'Set the sprite’s size (100 is normal).',st_size:'The sprite’s size.',
   // Sound
+  st_play_note:'Play a musical note for a number of beats, then carry on. Middle C is note 60.',st_play_drum:'Play a drum for a number of beats.',st_rest:'Stay silent for a number of beats.',st_set_instrument:'Choose the instrument this sprite plays its notes with.',st_set_tempo:'Set how fast the beats go. 60 beats a minute means one beat lasts one second.',
   st_play_sound:'Play a sound.',st_play_sound_wait:'Play a sound and wait until it finishes.',st_stop_sounds:'Stop all sounds.',st_set_volume:'Set how loud sounds are.',st_change_volume:'Change how loud sounds are.',st_volume:'How loud sounds are now.',
   // Events
   st_when_flag:'Run these blocks when the green flag is clicked.',st_when_key:'Run these blocks when a key is pressed.',st_when_clicked:'Run these blocks when this sprite is clicked.',st_when_backdrop:'Run these blocks when the backdrop changes.',st_when_receive:'Run these blocks when this message is sent.',st_broadcast:'Send a message to all sprites.',st_broadcast_wait:'Send a message and wait for everyone to finish.',
   // Control
   st_wait:'Wait for a number of seconds.',st_wait_until:'Wait until something becomes true.',st_repeat:'Do the blocks inside a number of times.',st_repeat_until:'Repeat the blocks inside until something is true.',st_forever:'Keep doing the blocks inside, forever.',st_if:'Do the blocks inside only if something is true.',st_if_else:'Do one set of blocks if true, otherwise the other.',st_stop:'Stop scripts running.',st_clone:'Make a copy (clone) of a sprite.',st_when_clone_start:'Run these blocks when a clone is made.',st_delete_clone:'Delete this clone.',
   // Sensing
-  st_touching:'True if the sprite is touching something.',st_key_pressed:'True while this key is held down.',st_ask:'Ask a question and wait for an answer.',st_answer:'The last answer that was typed.',st_mouse_down:'True while the mouse button is held.',st_mouse_x:'The mouse’s x (left–right) position.',st_mouse_y:'The mouse’s y (up–down) position.',st_distance_to:'How far the sprite is from the mouse or another sprite.',st_timer:'The timer’s value in seconds.',st_reset_timer:'Set the timer back to zero.',st_set_drag:'Let the player drag this sprite, or not.',st_attr_of:'Read a value (like x or size) from another sprite or the Stage.',st_username:'The name of the player who is signed in.',st_current:'Part of today’s date or time.',st_days_2000:'Days since the year 2000.',
+  st_touching:'True if the sprite is touching something.',st_touching_color:'True if any part of the sprite is over this colour on the stage.',st_key_pressed:'True while this key is held down.',st_ask:'Ask a question and wait for an answer.',st_answer:'The last answer that was typed.',st_mouse_down:'True while the mouse button is held.',st_mouse_x:'The mouse’s x (left–right) position.',st_mouse_y:'The mouse’s y (up–down) position.',st_distance_to:'How far the sprite is from the mouse or another sprite.',st_timer:'The timer’s value in seconds.',st_reset_timer:'Set the timer back to zero.',st_set_drag:'Let the player drag this sprite, or not.',st_attr_of:'Read a value (like x or size) from another sprite or the Stage.',st_username:'The name of the player who is signed in.',st_current:'Part of today’s date or time.',st_days_2000:'Days since the year 2000.',
   // Operators (extras)
   st_letter_of:'The letter at a position in some text.',st_str_contains:'True if the first text contains the second.',
   // Variables / Lists
@@ -7611,9 +7667,10 @@ function stageToolboxRaw(){const blk=t=>({kind:'block',type:t});
   {kind:'category',name:'Motion',colour:'210',contents:[blk('st_move'),blk('st_turn_r'),blk('st_turn_l'),blk('st_point'),blk('st_point_towards'),blk('st_goto'),blk('st_goto_xy'),blk('st_goto_center'),blk('st_glide_xy'),blk('st_glide_to'),blk('st_change_x'),blk('st_set_x'),blk('st_change_y'),blk('st_set_y'),blk('st_edge_bounce'),blk('st_xpos'),blk('st_ypos'),blk('st_direction')]},
   {kind:'category',name:'Looks',colour:'290',contents:[blk('st_say'),blk('st_say_secs'),blk('st_think'),blk('st_think_secs'),blk('st_switch_costume'),blk('st_next_costume'),blk('st_costume_num'),blk('st_switch_backdrop'),blk('st_next_backdrop'),blk('st_backdrop_num'),blk('st_change_effect'),blk('st_set_effect'),blk('st_clear_effects'),blk('st_goto_layer'),blk('st_go_layers'),blk('st_show'),blk('st_hide'),blk('st_change_size'),blk('st_set_size'),blk('st_size')]},
   {kind:'category',name:'Sound',colour:'300',contents:[blk('st_play_sound'),blk('st_play_sound_wait'),blk('st_stop_sounds'),blk('st_set_volume'),blk('st_change_volume'),blk('st_volume')]},
+  {kind:'category',name:'Music',colour:'150',contents:[blk('st_play_note'),blk('st_play_drum'),blk('st_rest'),blk('st_set_instrument'),blk('st_set_tempo')]},
   {kind:'category',name:'Events',colour:'45',contents:[blk('st_when_flag'),blk('st_when_key'),blk('st_when_clicked'),blk('st_when_backdrop'),blk('st_when_receive'),blk('st_broadcast'),blk('st_broadcast_wait')]},
   {kind:'category',name:'Control',colour:'40',contents:[blk('st_wait'),blk('st_wait_until'),blk('st_repeat'),blk('st_repeat_until'),blk('st_forever'),blk('st_if'),blk('st_if_else'),blk('st_stop'),blk('st_clone'),blk('st_when_clone_start'),blk('st_delete_clone')]},
-  {kind:'category',name:'Sensing',colour:'200',contents:[blk('st_touching'),blk('st_key_pressed'),blk('st_ask'),blk('st_answer'),blk('st_mouse_down'),blk('st_mouse_x'),blk('st_mouse_y'),blk('st_distance_to'),blk('st_timer'),blk('st_reset_timer'),blk('st_set_drag'),blk('st_attr_of'),blk('st_username'),blk('st_current'),blk('st_days_2000')]},
+  {kind:'category',name:'Sensing',colour:'200',contents:[blk('st_touching'),blk('st_touching_color'),blk('st_key_pressed'),blk('st_ask'),blk('st_answer'),blk('st_mouse_down'),blk('st_mouse_x'),blk('st_mouse_y'),blk('st_distance_to'),blk('st_timer'),blk('st_reset_timer'),blk('st_set_drag'),blk('st_attr_of'),blk('st_username'),blk('st_current'),blk('st_days_2000')]},
   {kind:'category',name:'Operators',colour:'120',contents:[
     {kind:'block',type:'math_arithmetic',inputs:{A:N(1),B:N(1)}},
     {kind:'block',type:'math_random_int',inputs:{FROM:N(1),TO:N(10)}},
@@ -7790,7 +7847,7 @@ function getDefaultXml(){
 
 // The Stage gets a dark editor with Scratch's category colours (like the other labs); the platformer keeps its own look.
 let _cjBaseTheme=null,_cjStageTheme=null;
-const ST_CAT_COLOURS={Motion:'#4c97ff',Looks:'#9966ff',Sound:'#cf63cf',Events:'#ffbf00',Control:'#ffab19',Sensing:'#5cb1d6',Operators:'#59c059',Variables:'#ff8c1a',Lists:'#ff661a',Pen:'#0fbd8c',Score:'#ff6680'};
+const ST_CAT_COLOURS={Motion:'#4c97ff',Looks:'#9966ff',Sound:'#cf63cf',Music:'#0a9e78',Events:'#ffbf00',Control:'#ffab19',Sensing:'#5cb1d6',Operators:'#59c059',Variables:'#ff8c1a',Lists:'#ff661a',Pen:'#0fbd8c',Score:'#ff6680'};
 function stageTheme(){
   if(_cjStageTheme)return _cjStageTheme;
   const st=(p,s,t)=>({colourPrimary:p,colourSecondary:s,colourTertiary:t});

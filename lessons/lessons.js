@@ -27,6 +27,13 @@ import * as UAi from './units/ai.js';
 import * as UTrain from './units/train.js';
 import * as UWeb from './units/web.js';
 import * as UPrint from './units/print.js';
+// units that follow the Teach Computing Curriculum's programming units lesson by lesson (see lessons/units/README.md)
+import * as UTc3a from './units/tc3a.js';
+import * as UTc3b from './units/tc3b.js';
+import * as UTc4a from './units/tc4a.js';
+import * as UTc4b from './units/tc4b.js';
+import * as UTc5b from './units/tc5b.js';
+import * as UTc6a from './units/tc6a.js';
 
 export const LESSONS = [
   // ───────────────────────────────── KEY STAGE 1 ─────────────────────────────────
@@ -2397,7 +2404,7 @@ const SLIDES = {
   ]
 };
 // ---- lesson units, one file per lab (lessons/units/README.md): appended in this order; { adopt } moves an existing lesson in
-for (const U of [UPlatformer, UStage, UTurtle, UCritter, URobot, UAi, UTrain, UWeb, UPrint]) {
+for (const U of [UPlatformer, UStage, UTurtle, UCritter, URobot, UAi, UTrain, UWeb, UPrint, UTc3a, UTc3b, UTc4a, UTc4b, UTc5b, UTc6a]) {
   for (const x of U.LESSONS) {
     if (x.adopt) { const i = LESSONS.findIndex(l => l.id === x.adopt); if (i < 0) continue; const l = LESSONS.splice(i, 1)[0]; const o = Object.assign({}, x); delete o.adopt; LESSONS.push(Object.assign(l, o)); }
     else LESSONS.push(x);

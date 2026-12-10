@@ -266,6 +266,10 @@ export function readXml(src) {
       else if (k.tag === 'value') { const c = k.kids.find(x => x.tag === 'block') || k.kids.find(x => x.tag === 'shadow'); if (c) b.v[k.a.name] = block(c); }
       else if (k.tag === 'statement') { const c = k.kids.find(x => x.tag === 'block'); b.s[k.a.name] = c ? chain(c) : []; }
     }
+    // say / think / ask hold their words in a text block plugged into the TXT / Q slot (older XML: a field of that name).
+    // Read both the same way: f.TXT / f.Q = the typed words (every typed part, if a join block is plugged in).
+    const slot = /^st_(say|say_secs|think|think_secs)$/.test(b.t) ? 'TXT' : b.t === 'st_ask' ? 'Q' : '';
+    if (slot && b.f[slot] === undefined && b.v[slot]) { const words = x => [x.t === 'text' ? (x.f.TEXT || '') : '', ...Object.values(x.v).map(words)].join(''); b.f[slot] = words(b.v[slot]); }
     return b;
   };
   const chain = n => { const out = []; while (n) { out.push(block(n)); const nx = n.kids.find(x => x.tag === 'next'); n = nx && nx.kids.find(x => x.tag === 'block'); } return out; };

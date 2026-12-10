@@ -162,7 +162,7 @@ const CHECKS = {
       w.setFieldValue(0.5, 'N'); say.nextConnection.connect(rep.previousConnection); rep.getInput('DO').connection.connect(nc.previousConnection); nc.nextConnection.connect(w.previousConnection);
       stageSelectSprite(1);
       const hat = nb('st_when_clicked'), g = nb('st_glide_xy'), s = nb('st_say_secs');
-      g.setFieldValue(0, 'X'); g.setFieldValue(100, 'Y'); s.setFieldValue('Tweet!', 'TXT'); hat.nextConnection.connect(g.previousConnection); g.nextConnection.connect(s.previousConnection);
+      g.setFieldValue(0, 'X'); g.setFieldValue(100, 'Y'); stSetText(s, 'TXT', 'Tweet!'); hat.nextConnection.connect(g.previousConnection); g.nextConnection.connect(s.previousConnection);
       stageSelectSprite(2);
       blocklyWorkspace.getAllBlocks(false).find(x => x.type === 'st_change_y' && Number(x.getFieldValue('N')) === -4).setFieldValue(-40, 'N');
       stageSelectSprite(0);

@@ -1885,6 +1885,10 @@ body.pv-on.pv-run.turtle-mode #turtle-right{width:100%;flex:1 1 auto;}
   <symbol id="i-arr-l" viewBox="0 0 24 24"><path d="M20 12H8M11 7l-5 5 5 5" fill="none" stroke="#3b8eea" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   <symbol id="i-arr-u" viewBox="0 0 24 24"><path d="M12 20V8M7 11l5-5 5 5" fill="none" stroke="#3b8eea" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   <symbol id="i-arr-d" viewBox="0 0 24 24"><path d="M12 4v12M7 13l5 5 5-5" fill="none" stroke="#3b8eea" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-fwd" viewBox="0 0 24 24"><circle cx="12" cy="19" r="2.6" fill="#3b8eea"/><path d="M12 14V4M7.5 8.5L12 4l4.5 4.5" fill="none" stroke="#3b8eea" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-bwd" viewBox="0 0 24 24"><circle cx="12" cy="5" r="2.6" fill="#3b8eea"/><path d="M12 10v10M7.5 15.5L12 20l4.5-4.5" fill="none" stroke="#3b8eea" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-q-r" viewBox="0 0 24 24"><path d="M7 20V11a3 3 0 013-3h8M14.5 4.5L18 8l-3.5 3.5" fill="none" stroke="#3b8eea" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-q-l" viewBox="0 0 24 24"><path d="M17 20V11a3 3 0 00-3-3H6M9.500 4.5L6 8l3.500 3.500" fill="none" stroke="#3b8eea" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   <symbol id="i-rot-r" viewBox="0 0 24 24"><path d="M7.5 9a6 6 0 116 9.5" fill="none" stroke="#3b8eea" stroke-width="2.2" stroke-linecap="round"/><path d="M4 6.5l4 3 0-4z" fill="#3b8eea"/></symbol>
   <symbol id="i-rot-l" viewBox="0 0 24 24"><path d="M16.5 9a6 6 0 10-6 9.5" fill="none" stroke="#3b8eea" stroke-width="2.2" stroke-linecap="round"/><path d="M20 6.5l-4 3 0-4z" fill="#3b8eea"/></symbol>
   <symbol id="i-hop" viewBox="0 0 24 24"><path d="M4 18C7 7 17 7 20 18" fill="none" stroke="#3b8eea" stroke-width="2.2" stroke-linecap="round"/><circle cx="4" cy="18" r="2" fill="#3b8eea"/><circle cx="20" cy="18" r="2" fill="#3b8eea"/></symbol>
@@ -3425,7 +3429,7 @@ function sanitizeStageSprites(arr){const num=(v,def,lo,hi)=>{v=(typeof v==='numb
     let costumes=Array.isArray(s.costumes)?s.costumes.map(sanitizeCostume).filter(Boolean):null;
     if(!costumes||!costumes.length)costumes=[{name:'costume1',builtin:(STAGE_COSTUMES[s.costume]?s.costume:'cat'),color:safeColor(s.color)||SPRITE_COLORS[i%SPRITE_COLORS.length]}];
     return{id:(typeof s.id==='string'&&s.id)?s.id:sid(),name:(typeof s.name==='string'?s.name:'Sprite'+(i+1)).slice(0,30),
-    x:num(s.x,CW/2,-200,CW+200),y:num(s.y,CH/2,-200,CH+200),dir:num(s.dir,90,-360,360),size:num(s.size,100,10,400),
+    x:num(s.x,CW/2,-200,CW+200),y:num(s.y,CH/2,-200,CH+200),dir:num(s.dir,90,-360,360),rot:(s.rot==='lr'||s.rot==='none')?s.rot:'all',size:num(s.size,100,10,400),
     visible:s.visible!==false,costumes,costumeIdx:Math.max(0,Math.min((s.costumeIdx|0),costumes.length-1)),
     xml:(typeof s.xml==='string'&&s.xml.indexOf('<xml')>-1)?s.xml.slice(0,200000):'',ks1:sanitizeKs1(s.ks1),say:'',sayT:0};});
   if(!sprites.length){const s=blankSprite('Sprite1',0);s.xml=stageDefaultXml();sprites=[s];}
@@ -5847,7 +5851,21 @@ let stVarShown={};   // which variables show a monitor on the stage
 let stPenCanvas=null,stPenCtx=null;   // the pen layer (persistent marks, drawn under sprites)
 function stPen(){if(!stPenCanvas){stPenCanvas=document.createElement('canvas');stPenCanvas.width=CW;stPenCanvas.height=CH;stPenCtx=stPenCanvas.getContext('2d');}return stPenCtx;}
 function stPenClear(){stPen().clearRect(0,0,CW,CH);}
-function stStampSprite(s){const c=stPen();c.save();c.translate(s.x,s.y);const sc=(s.size||100)/100*costumeK(s);c.scale(sc,sc);if(s.visible!==false)paintSpriteCostume(c,s);c.restore();}
+// What a sprite says: numbers are tidied (7, 2.5, not 2.5000000001), true/false become words
+function stSayStr(v){if(typeof v==='number')return String(Math.round(v*1e6)/1e6);if(v===true)return'true';if(v===false)return'false';return String(v==null?'':v);}
+// A sprite's picture turns with its direction (90 = facing right, as drawn). Rotation style: 'all' (default) turns all the way round,
+// 'lr' only flips to face left or right, 'none' never turns. The micro:bit never turns.
+function stSpriteTurn(c,s){if(s.dir==null)return;const co=curCostume(s);if(co&&co.builtin==='microbit')return;const d=((s.dir%360)+360)%360,r=s.rot||'all';
+  if(r==='all'){if(d!==90)c.rotate((d-90)*Math.PI/180);}else if(r==='lr'&&d>180)c.scale(-1,1);}
+// set the words of a say / think / ask block made in code (they are a text block plugged into the block, not a field)
+function stSetText(b,input,text){let c=b.getInputTargetBlock(input);if(!c){c=b.workspace.newBlock('text');c.setShadow(true);if(c.initSvg){c.initSvg();c.render();}b.getInput(input).connection.connect(c.outputConnection);}c.setFieldValue(String(text),'TEXT');}
+// Older projects kept those words in a text field on the block. As their XML loads, the field becomes a text block in the new slot.
+const ST_FIELD_TO_INPUT={st_say:'TXT',st_say_secs:'TXT',st_think:'TXT',st_think_secs:'TXT',st_ask:'Q'};
+function stUpgradeDom(dom){try{if(!dom||!dom.getElementsByTagName)return dom;const all=[dom].concat(Array.from(dom.getElementsByTagName('block')),Array.from(dom.getElementsByTagName('shadow')));
+  for(const b of all){const f=b.getAttribute&&ST_FIELD_TO_INPUT[b.getAttribute('type')];if(!f)continue;
+    for(const c of Array.from(b.childNodes)){if(c.nodeType!==1||c.nodeName.toLowerCase()!=='field'||c.getAttribute('name')!==f)continue;
+      const X=Blockly.utils.xml,v=X.createElement('value'),sh=X.createElement('shadow'),fl=X.createElement('field');v.setAttribute('name',f);sh.setAttribute('type','text');fl.setAttribute('name','TEXT');fl.appendChild(X.createTextNode(c.textContent||''));sh.appendChild(fl);v.appendChild(sh);b.replaceChild(v,c);}}}catch(e){}return dom;}
+function stStampSprite(s){const c=stPen();c.save();c.translate(s.x,s.y);const sc=(s.size||100)/100*costumeK(s);c.scale(sc,sc);stSpriteTurn(c,s);if(s.visible!==false)paintSpriteCostume(c,s);c.restore();}
 // ── Sound (built-in synthesized sounds via Web Audio — no asset files) ──
 let stAudio=null,stMasterGain=null,stVolume=100,stSources=[];
 function stAudioCtx(){if(!stAudio){try{stAudio=new (window.AudioContext||window.webkitAudioContext)();stMasterGain=stAudio.createGain();stMasterGain.gain.value=stVolume/100;stMasterGain.connect(stAudio.destination);}catch(e){return null;}}if(stAudio.state==='suspended'){try{stAudio.resume();}catch(e){}}return stAudio;}
@@ -5894,12 +5912,13 @@ const ST_KEYMAP={up:'ArrowUp',down:'ArrowDown',left:'ArrowLeft',right:'ArrowRigh
 function stKeyOptions(){return[[' up arrow','up'],[' down arrow','down'],[' left arrow','left'],[' right arrow','right'],['␣ space','space']].concat('abcdefghijklmnopqrstuvwxyz'.split('').map(k=>[k.toUpperCase(),k]),'0123456789'.split('').map(k=>[k,k]));}
 function stClamp(s){s.x=Math.max(16,Math.min(CW-16,s.x));s.y=Math.max(16,Math.min(CH-16,s.y));}
 function* stRunSeq(block,s,depth){let b=block;while(b&&stagePlaying){yield* stRunOne(b,s,depth);b=b.getNextBlock();}}
-function* stRunOne(b,s,depth){if(depth>60)return;const t=b.type;const num=f=>{const v=Number(b.getFieldValue(f));return isFinite(v)?v:0;};
+function* stRunOne(b,s,depth){if(depth>60)return;const t=b.type;const num=f=>{const v=Number(b.getFieldValue(f));return isFinite(v)?v:0;};const txt=f=>{const c=b.getInputTargetBlock(f);return c?stSayStr(stEval(c,s)):String(b.getFieldValue(f)||'');};
   switch(t){
     case'st_move':{const n=num('N'),rad=s.dir*Math.PI/180;s.x+=n*Math.sin(rad);s.y+=-n*Math.cos(rad);stClamp(s);break;}
     case'st_turn_r':s.dir+=num('N');break;
     case'st_turn_l':s.dir-=num('N');break;
     case'st_point':s.dir=num('N');break;
+    case'st_set_rotation':{const r=b.getFieldValue('STYLE');s.rot=(r==='lr'||r==='none')?r:'all';break;}
     case'st_change_x':s.x+=num('N');stClamp(s);break;
     case'st_change_y':s.y-=num('N');stClamp(s);break;            // Scratch: +y is up
     case'st_set_x':s.x=CW/2+num('X');stClamp(s);break;
@@ -5914,10 +5933,10 @@ function* stRunOne(b,s,depth){if(depth>60)return;const t=b.type;const num=f=>{co
     case'st_go_layers':{const n=num('N');s._z=(s._z||0)+(b.getFieldValue('DIR')==='forward'?n:-n);break;}
     case'st_set_drag':s.draggable=(b.getFieldValue('MODE')==='on');break;
     case'st_edge_bounce':{let bx=false,by=false;if(s.x<18){s.x=18;bx=true;}else if(s.x>CW-18){s.x=CW-18;bx=true;}if(s.y<18){s.y=18;by=true;}else if(s.y>CH-18){s.y=CH-18;by=true;}if(bx)s.dir=(360-s.dir)%360;if(by)s.dir=(540-s.dir)%360;break;}
-    case'st_say':{s.say=String(b.getFieldValue('TXT')||'');s.sayT=99999;s.thinking=false;break;}
-    case'st_say_secs':{s.say=String(b.getFieldValue('TXT')||'');s.thinking=false;let f=Math.round(num('SECS')*60);s.sayT=99999;while(f-->0&&stagePlaying)yield 0;s.say='';s.sayT=0;break;}
-    case'st_think':{s.say=String(b.getFieldValue('TXT')||'');s.sayT=99999;s.thinking=true;break;}
-    case'st_think_secs':{s.say=String(b.getFieldValue('TXT')||'');s.thinking=true;let f=Math.round(num('SECS')*60);s.sayT=99999;while(f-->0&&stagePlaying)yield 0;s.say='';s.sayT=0;break;}
+    case'st_say':{s.say=txt('TXT');s.sayT=99999;s.thinking=false;break;}
+    case'st_say_secs':{s.say=txt('TXT');s.thinking=false;let f=Math.round(num('SECS')*60);s.sayT=99999;while(f-->0&&stagePlaying)yield 0;s.say='';s.sayT=0;break;}
+    case'st_think':{s.say=txt('TXT');s.sayT=99999;s.thinking=true;break;}
+    case'st_think_secs':{s.say=txt('TXT');s.thinking=true;let f=Math.round(num('SECS')*60);s.sayT=99999;while(f-->0&&stagePlaying)yield 0;s.say='';s.sayT=0;break;}
     case'st_show':s.visible=true;break;
     case'st_hide':s.visible=false;break;
     case'st_change_size':s.size=Math.max(10,Math.min(400,s.size+num('N')));break;
@@ -5980,7 +5999,7 @@ function* stRunOne(b,s,depth){if(depth>60)return;const t=b.type;const num=f=>{co
     case'mb_radio_send_number':stRadioSend(s,'num',stNum(stEval(b.getInputTargetBlock('NUM'),s)));break;
     case'mb_radio_send_string':stRadioSend(s,'str',String(stEval(b.getInputTargetBlock('MSG'),s)));break;
     case'mb_run_background':stStartScript(b.getInputTargetBlock('DO'),s,null);break;
-    case'st_ask':{stStartAsk(b.getFieldValue('Q'));while(stagePlaying&&stAsking)yield 0;break;}
+    case'st_ask':{stStartAsk(txt('Q'));while(stagePlaying&&stAsking)yield 0;break;}
     case'st_change_effect':{const fx=b.getFieldValue('FX');s.fx=s.fx||{};s.fx[fx]=(s.fx[fx]||0)+num('N');break;}
     case'st_set_effect':{const fx=b.getFieldValue('FX');s.fx=s.fx||{};s.fx[fx]=num('N');break;}
     case'st_clear_effects':s.fx={};break;
@@ -6102,7 +6121,7 @@ let stSceneX=null,stMaskX=null,stSceneFor=null,stSceneAt=-1,stFrameNo=0;
 function stTouchingColor(s,hex){const m=/^#?([0-9a-f]{6})$/i.exec(hex||'');if(!stageState||!s||s.visible===false||!m)return false;
   const R=parseInt(m[1].slice(0,2),16),G=parseInt(m[1].slice(2,4),16),B=parseInt(m[1].slice(4,6),16),T=30;
   if(!stSceneX){const mk=()=>{const c=document.createElement('canvas');c.width=CW;c.height=CH;return c.getContext('2d',{willReadFrequently:true});};stSceneX=mk();stMaskX=mk();}
-  const h=costumeHalf(s),sc=(s.size||100)/100,x0=Math.max(0,Math.floor(s.x-h.hw*sc)),y0=Math.max(0,Math.floor(s.y-h.hh*sc)),x1=Math.min(CW,Math.ceil(s.x+h.hw*sc)),y1=Math.min(CH,Math.ceil(s.y+h.hh*sc)),w=x1-x0,hh=y1-y0;
+  const h0=costumeHalf(s),hr=Math.hypot(h0.hw,h0.hh),h=(((s.dir==null?90:s.dir)%360)+360)%360===90?h0:{hw:hr,hh:hr},sc=(s.size||100)/100,x0=Math.max(0,Math.floor(s.x-h.hw*sc)),y0=Math.max(0,Math.floor(s.y-h.hh*sc)),x1=Math.min(CW,Math.ceil(s.x+h.hw*sc)),y1=Math.min(CH,Math.ceil(s.y+h.hh*sc)),w=x1-x0,hh=y1-y0;
   if(w<=0||hh<=0)return false;
   const keep=ctx,say=s.say;
   try{
@@ -6149,6 +6168,11 @@ const KS1_BLOCKS={
   down:{cat:'motion',icon:ksvg('i-arr-d'),num:1,say:'move down'},
   turnR:{cat:'motion',icon:ksvg('i-rot-r'),num:1,say:'turn this way'},
   turnL:{cat:'motion',icon:ksvg('i-rot-l'),num:1,say:'turn that way'},
+  // floor-robot moves: forwards and backwards go the way the character is facing; a quarter turn is a right angle
+  fwd:{cat:'motion',icon:ksvg('i-fwd'),num:1,say:'move forwards'},
+  back:{cat:'motion',icon:ksvg('i-bwd'),num:1,say:'move backwards'},
+  qR:{cat:'motion',icon:ksvg('i-q-r'),num:1,say:'quarter turn right'},
+  qL:{cat:'motion',icon:ksvg('i-q-l'),num:1,say:'quarter turn left'},
   hop:{cat:'motion',icon:ksvg('i-hop'),num:1,say:'hop'},
   home:{cat:'motion',icon:ksvg('i-home'),say:'go home'},
   say:{cat:'looks',icon:ksvg('i-bubble'),text:'Hi!',say:'say something'},
@@ -6167,7 +6191,7 @@ const KS1_BLOCKS={
   go_page:{cat:'end',icon:ksvg('i-page'),page:true,say:'go to page'}
 };
 const KS1_MSG_COLORS=['#e8533a','#3b8eea','#2fb344','#9b59d0','#f4c20d','#e879b0'];
-const KS1_DESC={flag:'Starts your program when the green flag is tapped.',tap:'Runs when you tap this character.',bump:'Runs when this character bumps into another one.',on_msg:'Runs when a matching-colour message is sent.',send_msg:'Sends a message of this colour to everyone.',right:'Moves the character to the right.',left:'Moves the character to the left.',up:'Moves the character up.',down:'Moves the character down.',turnR:'Turns the character a little to the right.',turnL:'Turns the character a little to the left.',hop:'Makes the character hop up and down.',home:'Sends the character back to where it started.',say:'Shows a speech bubble with your words.',grow:'Makes the character a bit bigger.',shrink:'Makes the character a bit smaller.',resetSize:'Puts the character back to its normal size.',hide:'Hides the character.',show:'Shows the character again.',pop:'Plays a pop sound.',recsound:'Plays a sound you record yourself.',wait:'Waits for a little while before the next block.',speed:'Sets how fast the character moves.',repeat:'Does the blocks inside it again and again.',stop:'Stops this character’s program.',forever:'Keeps doing the blocks inside, for ever.',go_page:'Goes to another page (scene).'};
+const KS1_DESC={flag:'Starts your program when the green flag is tapped.',fwd:'Moves forwards, the way the character is facing.',back:'Moves backwards, without turning round.',qR:'Makes a quarter turn to the right.',qL:'Makes a quarter turn to the left.',tap:'Runs when you tap this character.',bump:'Runs when this character bumps into another one.',on_msg:'Runs when a matching-colour message is sent.',send_msg:'Sends a message of this colour to everyone.',right:'Moves the character to the right.',left:'Moves the character to the left.',up:'Moves the character up.',down:'Moves the character down.',turnR:'Turns the character a little to the right.',turnL:'Turns the character a little to the left.',hop:'Makes the character hop up and down.',home:'Sends the character back to where it started.',say:'Shows a speech bubble with your words.',grow:'Makes the character a bit bigger.',shrink:'Makes the character a bit smaller.',resetSize:'Puts the character back to its normal size.',hide:'Hides the character.',show:'Shows the character again.',pop:'Plays a pop sound.',recsound:'Plays a sound you record yourself.',wait:'Waits for a little while before the next block.',speed:'Sets how fast the character moves.',repeat:'Does the blocks inside it again and again.',stop:'Stops this character’s program.',forever:'Keeps doing the blocks inside, for ever.',go_page:'Goes to another page (scene).'};
 let ks1TapHats=[], ks1BumpHats=[], ks1MsgHats=[], stPendingPage=null;
 function ks1Steps(s,base){const sp=s._ks1speed||2,f=sp===1?1.8:(sp===3?0.5:1);return Math.max(2,Math.round(base*f));}
 // Switch the active KS1 page mid-play: drop running scripts, swap the sprite set + backdrop, start the new page's scripts.
@@ -6187,6 +6211,9 @@ function* ks1RunOne(b,s){switch(b.t){
   case'down':yield* ks1Move(s,0,(b.n||1)*KS1_GY);break;
   case'turnR':yield* ks1Turn(s,(b.n||1)*KS1_TURN);break;
   case'turnL':yield* ks1Turn(s,-(b.n||1)*KS1_TURN);break;
+  case'fwd':case'back':{const a=(s.dir==null?90:s.dir)*Math.PI/180,k=(b.t==='back'?-1:1)*(b.n||1);yield* ks1Move(s,Math.round(Math.sin(a)*k*KS1_STEP),Math.round(-Math.cos(a)*k*KS1_GY));break;}
+  case'qR':yield* ks1Turn(s,(b.n||1)*90);break;
+  case'qL':yield* ks1Turn(s,-(b.n||1)*90);break;
   case'hop':yield* ks1Hop(s,b.n||1);break;
   case'home':s.x=s._sx;s.y=s._sy;s.dir=(s._sdir==null?90:s._sdir);break;
   case'say':s.say=b.text||'Hi!';s.sayT=140;break;
@@ -6223,7 +6250,7 @@ function stageStart(){if(!stageState)return;
   defineStageBlocks();
   // First pass: build each sprite's headless workspace and collect ALL hats (so broadcasts/clones see every sprite).
   stPenClear();
-  stageState.sprites.forEach(s=>{s._sx=s.x;s._sy=s.y;s._sdir=s.dir;s._svis=s.visible;s._ssize=s.size;s._scostume=s.costumeIdx;s.say='';s.sayT=0;s._deleted=false;s.penDown=false;s.penColor=s.penColor||'#ff0000';s.penSize=s.penSize||4;s._plx=s.x;s._ply=s.y;s.fx={};s._z=0;s.draggable=false;s._mb={leds:Array(25).fill(0),bright:255,group:0,rxNum:0,rxStr:''};s._ks1speed=2;s.inst='piano';
+  stageState.sprites.forEach(s=>{s._sx=s.x;s._sy=s.y;s._sdir=s.dir;s._srot=s.rot||'all';s._svis=s.visible;s._ssize=s.size;s._scostume=s.costumeIdx;s.say='';s.sayT=0;s._deleted=false;s.penDown=false;s.penColor=s.penColor||'#ff0000';s.penSize=s.penSize||4;s._plx=s.x;s._ply=s.y;s.fx={};s._z=0;s.draggable=false;s._mb={leds:Array(25).fill(0),bright:255,group:0,rxNum:0,rxStr:''};s._ks1speed=2;s.inst='piano';
     if(s._ws){try{s._ws.dispose();}catch(e){}s._ws=null;}
     if(keyStage==='ks1'){ks1CollectHats(s);return;} // KS1 runs ScratchJr-style scripts, not Blockly
     if(s.xml){try{const ws=new Blockly.Workspace();Blockly.Xml.domToWorkspace(Blockly.utils.xml.textToDom(s.xml),ws);s._ws=ws; // headless copy so every sprite's scripts run, not just the selected one
@@ -6251,7 +6278,7 @@ function stageSetStatus(t,kind){const el=document.getElementById('stage-status')
 function stageStop(){stagePlaying=false;stFibers=[];stKeyHats=[];stClickHats=[];stMbBtnHats=[];stMbShakeHats=[];stMbGestureHats=[];stMbLogoHats=[];stMbRadioNumHats=[];stMbRadioStrHats=[];stRadioQ=[];ks1TapHats=[];ks1BumpHats=[];ks1MsgHats=[];_mbPress=null;_mbSlider=null;_mbPanelDrag=null;if(typeof mbStopMic==='function')mbStopMic();stRecvHats=[];stCloneHats=[];stBackdropHats=[];stClones=[];if(typeof stStopSounds==='function')stStopSounds();if(typeof stFinishAsk==='function')stFinishAsk();
   const gf=document.getElementById('btn-greenflag');if(gf)gf.classList.remove('active');
   stageSetStatus('Stopped. Press Run to start again.');
-  if(stageState)stageState.sprites.forEach(s=>{if(s._sx!=null){s.x=s._sx;s.y=s._sy;s.dir=s._sdir;s.visible=(s._svis!==false);s.size=s._ssize||100;if(s._scostume!=null)s.costumeIdx=s._scostume;}s._z=0;s.fx={};s.say='';s.sayT=0;if(s._ws){try{s._ws.dispose();}catch(e){}s._ws=null;}});
+  if(stageState)stageState.sprites.forEach(s=>{if(s._sx!=null){s.x=s._sx;s.y=s._sy;s.dir=s._sdir;s.rot=s._srot||s.rot||'all';s.visible=(s._svis!==false);s.size=s._ssize||100;if(s._scostume!=null)s.costumeIdx=s._scostume;}s._z=0;s.fx={};s.say='';s.sayT=0;if(s._ws){try{s._ws.dispose();}catch(e){}s._ws=null;}});
 }
 function stageFrame(){if(!stagePlaying||!stageState)return;stFrameNo++;
   // "when key pressed" hats: while a key is held, (re)start its script once it's finished.
@@ -6806,7 +6833,8 @@ function drawStageSprite(s,selected){if(!s.visible&&stagePlaying)return;ctx.save
   const fx=s.fx||{};
   if(fx.ghost)ctx.globalAlpha*=Math.max(0,Math.min(100,100-fx.ghost))/100;
   const sc=(s.size||100)/100,ck=costumeK(s);ctx.save();ctx.scale(sc*ck,sc*ck);
-  if(keyStage==='ks1'&&s.dir!=null)ctx.rotate((s.dir-90)*Math.PI/180); // KS1 characters visibly turn
+  if(keyStage==='ks1'){if(s.dir!=null)ctx.rotate((s.dir-90)*Math.PI/180);} // KS1 characters visibly turn
+  else stSpriteTurn(ctx,s); // and so do the blocks editor's, by their rotation style
   if(fx.brightness)ctx.filter='brightness('+(1+Math.max(-100,Math.min(100,fx.brightness))/100)+')';
   paintSpriteCostume(ctx,s);ctx.restore();
   // micro:bit interactive controls (A+B / Shake chips) while playing
@@ -7429,6 +7457,9 @@ function defineStageBlocks(){
   if(_stageBlocksDefined)return;_stageBlocksDefined=true;
   if(typeof installBlocklyIconPatch==='function')installBlocklyIconPatch();
   const stmt=(b)=>{b.setPreviousStatement(true);b.setNextStatement(true);};
+  // say / think / ask now take a value: upgrade older XML as it loads (see stUpgradeDom)
+  {const dw=Blockly.Xml.domToWorkspace,db=Blockly.Xml.domToBlock;Blockly.Xml.domToWorkspace=function(dom,ws){return dw.call(this,stUpgradeDom(dom),ws);};Blockly.Xml.domToBlock=function(dom,ws){return db.call(this,stUpgradeDom(dom),ws);};}
+ Blockly.Blocks['st_set_rotation']={init:function(){this.appendDummyInput().appendField(' set rotation style').appendField(new Blockly.FieldDropdown([['all around','all'],['left-right','lr'],["don't rotate",'none']]),'STYLE');stmt(this);this.setColour(210);}};
  Blockly.Blocks['st_when_flag']={init:function(){this.appendDummyInput().appendField(' when green flag clicked');this.setNextStatement(true);this.setColour(120);}};
  Blockly.Blocks['st_when_key']={init:function(){this.appendDummyInput().appendField(' when').appendField(new Blockly.FieldDropdown(stKeyOptions),'KEY').appendField('key pressed');this.setNextStatement(true);this.setColour(45);}};
  Blockly.Blocks['st_move']={init:function(){this.appendDummyInput().appendField(' move').appendField(new Blockly.FieldNumber(10,-500,500),'N').appendField('steps');stmt(this);this.setColour(210);}};
@@ -7438,7 +7469,7 @@ function defineStageBlocks(){
  Blockly.Blocks['st_change_x']={init:function(){this.appendDummyInput().appendField(' change x by').appendField(new Blockly.FieldNumber(10,-960,960),'N');stmt(this);this.setColour(210);}};
  Blockly.Blocks['st_change_y']={init:function(){this.appendDummyInput().appendField(' change y by').appendField(new Blockly.FieldNumber(10,-576,576),'N');stmt(this);this.setColour(210);}};
  Blockly.Blocks['st_goto_center']={init:function(){this.appendDummyInput().appendField(' go to the middle');stmt(this);this.setColour(210);}};
- Blockly.Blocks['st_say']={init:function(){this.appendDummyInput().appendField(' say').appendField(new Blockly.FieldTextInput('Hello!'),'TXT');stmt(this);this.setColour(290);}};
+ Blockly.Blocks['st_say']={init:function(){this.appendValueInput('TXT').appendField(' say');this.setInputsInline(true);stmt(this);this.setColour(290);}};
  Blockly.Blocks['st_show']={init:function(){this.appendDummyInput().appendField(' show');stmt(this);this.setColour(290);}};
  Blockly.Blocks['st_hide']={init:function(){this.appendDummyInput().appendField(' hide');stmt(this);this.setColour(290);}};
  Blockly.Blocks['st_change_size']={init:function(){this.appendDummyInput().appendField(' change size by').appendField(new Blockly.FieldNumber(10,-400,400),'N');stmt(this);this.setColour(290);}};
@@ -7471,9 +7502,9 @@ function defineStageBlocks(){
   Blockly.Blocks['st_ypos']={init:function(){this.appendDummyInput().appendField('y position');this.setOutput(true,null);this.setColour(210);}};
   Blockly.Blocks['st_direction']={init:function(){this.appendDummyInput().appendField('direction');this.setOutput(true,null);this.setColour(210);}};
   // ── Looks (more) ──
- Blockly.Blocks['st_say_secs']={init:function(){this.appendDummyInput().appendField(' say').appendField(new Blockly.FieldTextInput('Hello!'),'TXT').appendField('for').appendField(new Blockly.FieldNumber(2,0,60,0.1),'SECS').appendField('secs');stmt(this);this.setColour(290);}};
- Blockly.Blocks['st_think']={init:function(){this.appendDummyInput().appendField(' think').appendField(new Blockly.FieldTextInput('Hmm...'),'TXT');stmt(this);this.setColour(290);}};
- Blockly.Blocks['st_think_secs']={init:function(){this.appendDummyInput().appendField(' think').appendField(new Blockly.FieldTextInput('Hmm...'),'TXT').appendField('for').appendField(new Blockly.FieldNumber(2,0,60,0.1),'SECS').appendField('secs');stmt(this);this.setColour(290);}};
+ Blockly.Blocks['st_say_secs']={init:function(){this.appendValueInput('TXT').appendField(' say');this.setInputsInline(true);this.appendDummyInput().appendField('for').appendField(new Blockly.FieldNumber(2,0,60,0.1),'SECS').appendField('secs');stmt(this);this.setColour(290);}};
+ Blockly.Blocks['st_think']={init:function(){this.appendValueInput('TXT').appendField(' think');this.setInputsInline(true);stmt(this);this.setColour(290);}};
+ Blockly.Blocks['st_think_secs']={init:function(){this.appendValueInput('TXT').appendField(' think');this.setInputsInline(true);this.appendDummyInput().appendField('for').appendField(new Blockly.FieldNumber(2,0,60,0.1),'SECS').appendField('secs');stmt(this);this.setColour(290);}};
  Blockly.Blocks['st_size']={init:function(){this.appendDummyInput().appendField(' size');this.setOutput(true,null);this.setColour(290);}};
  Blockly.Blocks['st_switch_costume']={init:function(){this.appendDummyInput().appendField(' switch costume to').appendField(new Blockly.FieldDropdown(stCostumeOptions),'COS');stmt(this);this.setColour(290);}};
  Blockly.Blocks['st_next_costume']={init:function(){this.appendDummyInput().appendField(' next costume');stmt(this);this.setColour(290);}};
@@ -7541,7 +7572,7 @@ function defineStageBlocks(){
  Blockly.Blocks['st_change_volume']={init:function(){this.appendDummyInput().appendField(' change volume by').appendField(new Blockly.FieldNumber(-10,-100,100),'N');stmt(this);this.setColour(300);}};
  Blockly.Blocks['st_volume']={init:function(){this.appendDummyInput().appendField(' volume');this.setOutput(true,null);this.setColour(300);}};
   // ── Sensing: ask / answer ──
- Blockly.Blocks['st_ask']={init:function(){this.appendDummyInput().appendField(' ask').appendField(new Blockly.FieldTextInput("What's your name?"),'Q').appendField('and wait');stmt(this);this.setColour(200);}};
+ Blockly.Blocks['st_ask']={init:function(){this.appendValueInput('Q').appendField(' ask');this.appendDummyInput().appendField('and wait');this.setInputsInline(true);stmt(this);this.setColour(200);}};
  Blockly.Blocks['st_answer']={init:function(){this.appendDummyInput().appendField(' answer');this.setOutput(true,null);this.setColour(200);}};
   // ── Looks: graphic effects ──
  const FX=[[' ghost','ghost'],[' brightness','brightness']];
@@ -7628,9 +7659,10 @@ function defineStageBlocks(){
 // Plain-English description shown when you hover a Stage block (KS2/KS3 Blockly tooltips).
 const ST_BLOCK_DESC={
   // Motion
+  st_set_rotation:'Choose how the sprite’s picture turns when its direction changes: all the way round, only flipping left and right, or not at all.',
   st_move:'Move the sprite forwards by this many steps.',st_turn_r:'Turn the sprite clockwise (to the right).',st_turn_l:'Turn the sprite anticlockwise (to the left).',st_point:'Point the sprite in this direction (90 = right, 0 = up).',st_point_towards:'Point the sprite towards the mouse or another sprite.',st_goto:'Jump the sprite to the mouse, a random spot, or another sprite.',st_goto_xy:'Jump the sprite to an exact x (left–right) and y (up–down) spot.',st_goto_center:'Jump the sprite to the middle of the stage.',st_glide_xy:'Slide smoothly to an x,y spot over a number of seconds.',st_glide_to:'Slide smoothly to the mouse, a random spot, or another sprite.',st_change_x:'Change the sprite’s left–right position by this much.',st_set_x:'Set the sprite’s left–right position.',st_change_y:'Change the sprite’s up–down position by this much.',st_set_y:'Set the sprite’s up–down position.',st_edge_bounce:'If the sprite hits the edge, bounce off it.',st_xpos:'The sprite’s x (left–right) position.',st_ypos:'The sprite’s y (up–down) position.',st_direction:'The direction the sprite is pointing.',
   // Looks
-  st_say:'Show a speech bubble with your words.',st_say_secs:'Show a speech bubble for a number of seconds.',st_think:'Show a thought bubble.',st_think_secs:'Show a thought bubble for a number of seconds.',st_switch_costume:'Change to a different costume.',st_next_costume:'Change to the next costume.',st_costume_num:'The number of the current costume.',st_switch_backdrop:'Change the stage’s backdrop.',st_next_backdrop:'Change to the next backdrop.',st_backdrop_num:'The number of the current backdrop.',st_change_effect:'Change a graphic effect (ghost or brightness).',st_set_effect:'Set a graphic effect to a value.',st_clear_effects:'Remove all graphic effects.',st_goto_layer:'Bring the sprite to the front or send it to the back.',st_go_layers:'Move the sprite forward or back by some layers.',st_show:'Show the sprite.',st_hide:'Hide the sprite.',st_change_size:'Change the sprite’s size by this much.',st_set_size:'Set the sprite’s size (100 is normal).',st_size:'The sprite’s size.',
+  st_say:'Show a speech bubble with your words. Drop a variable, the answer or a join block in the slot to say its value.',st_say_secs:'Show a speech bubble for a number of seconds.',st_think:'Show a thought bubble.',st_think_secs:'Show a thought bubble for a number of seconds.',st_switch_costume:'Change to a different costume.',st_next_costume:'Change to the next costume.',st_costume_num:'The number of the current costume.',st_switch_backdrop:'Change the stage’s backdrop.',st_next_backdrop:'Change to the next backdrop.',st_backdrop_num:'The number of the current backdrop.',st_change_effect:'Change a graphic effect (ghost or brightness).',st_set_effect:'Set a graphic effect to a value.',st_clear_effects:'Remove all graphic effects.',st_goto_layer:'Bring the sprite to the front or send it to the back.',st_go_layers:'Move the sprite forward or back by some layers.',st_show:'Show the sprite.',st_hide:'Hide the sprite.',st_change_size:'Change the sprite’s size by this much.',st_set_size:'Set the sprite’s size (100 is normal).',st_size:'The sprite’s size.',
   // Sound
   st_play_note:'Play a musical note for a number of beats, then carry on. Middle C is note 60.',st_play_drum:'Play a drum for a number of beats.',st_rest:'Stay silent for a number of beats.',st_set_instrument:'Choose the instrument this sprite plays its notes with.',st_set_tempo:'Set how fast the beats go. 60 beats a minute means one beat lasts one second.',
   st_play_sound:'Play a sound.',st_play_sound_wait:'Play a sound and wait until it finishes.',st_stop_sounds:'Stop all sounds.',st_set_volume:'Set how loud sounds are.',st_change_volume:'Change how loud sounds are.',st_volume:'How loud sounds are now.',
@@ -7671,15 +7703,16 @@ function stApplyScratchColours(){if(stApplyScratchColours.done)return;stApplyScr
       const def=Blockly.Blocks[t],init=def.init;def._stCol=true;def.init=function(){init.call(this);try{this.setColour(col);}catch(e){}};}}
 }
 function stageToolboxRaw(){const blk=t=>({kind:'block',type:t});
+  const T=(t,inp,txt)=>({kind:'block',type:t,inputs:{[inp]:{shadow:{type:'text',fields:{TEXT:txt}}}}}); // a block with a text slot
   const N=v=>({shadow:{type:'math_number',fields:{NUM:v}}});
   return{kind:'categoryToolbox',contents:[
-  {kind:'category',name:'Motion',colour:'210',contents:[blk('st_move'),blk('st_turn_r'),blk('st_turn_l'),blk('st_point'),blk('st_point_towards'),blk('st_goto'),blk('st_goto_xy'),blk('st_goto_center'),blk('st_glide_xy'),blk('st_glide_to'),blk('st_change_x'),blk('st_set_x'),blk('st_change_y'),blk('st_set_y'),blk('st_edge_bounce'),blk('st_xpos'),blk('st_ypos'),blk('st_direction')]},
-  {kind:'category',name:'Looks',colour:'290',contents:[blk('st_say'),blk('st_say_secs'),blk('st_think'),blk('st_think_secs'),blk('st_switch_costume'),blk('st_next_costume'),blk('st_costume_num'),blk('st_switch_backdrop'),blk('st_next_backdrop'),blk('st_backdrop_num'),blk('st_change_effect'),blk('st_set_effect'),blk('st_clear_effects'),blk('st_goto_layer'),blk('st_go_layers'),blk('st_show'),blk('st_hide'),blk('st_change_size'),blk('st_set_size'),blk('st_size')]},
+  {kind:'category',name:'Motion',colour:'210',contents:[blk('st_move'),blk('st_turn_r'),blk('st_turn_l'),blk('st_point'),blk('st_point_towards'),blk('st_set_rotation'),blk('st_goto'),blk('st_goto_xy'),blk('st_goto_center'),blk('st_glide_xy'),blk('st_glide_to'),blk('st_change_x'),blk('st_set_x'),blk('st_change_y'),blk('st_set_y'),blk('st_edge_bounce'),blk('st_xpos'),blk('st_ypos'),blk('st_direction')]},
+  {kind:'category',name:'Looks',colour:'290',contents:[T('st_say','TXT','Hello!'),T('st_say_secs','TXT','Hello!'),T('st_think','TXT','Hmm...'),T('st_think_secs','TXT','Hmm...'),blk('st_switch_costume'),blk('st_next_costume'),blk('st_costume_num'),blk('st_switch_backdrop'),blk('st_next_backdrop'),blk('st_backdrop_num'),blk('st_change_effect'),blk('st_set_effect'),blk('st_clear_effects'),blk('st_goto_layer'),blk('st_go_layers'),blk('st_show'),blk('st_hide'),blk('st_change_size'),blk('st_set_size'),blk('st_size')]},
   {kind:'category',name:'Sound',colour:'300',contents:[blk('st_play_sound'),blk('st_play_sound_wait'),blk('st_stop_sounds'),blk('st_set_volume'),blk('st_change_volume'),blk('st_volume')]},
   {kind:'category',name:'Music',colour:'150',contents:[blk('st_play_note'),blk('st_play_drum'),blk('st_rest'),blk('st_set_instrument'),blk('st_set_tempo')]},
   {kind:'category',name:'Events',colour:'45',contents:[blk('st_when_flag'),blk('st_when_key'),blk('st_when_clicked'),blk('st_when_backdrop'),blk('st_when_receive'),blk('st_broadcast'),blk('st_broadcast_wait')]},
   {kind:'category',name:'Control',colour:'40',contents:[blk('st_wait'),blk('st_wait_until'),blk('st_repeat'),blk('st_repeat_until'),blk('st_forever'),blk('st_if'),blk('st_if_else'),blk('st_stop'),blk('st_clone'),blk('st_when_clone_start'),blk('st_delete_clone')]},
-  {kind:'category',name:'Sensing',colour:'200',contents:[blk('st_touching'),blk('st_touching_color'),blk('st_key_pressed'),blk('st_ask'),blk('st_answer'),blk('st_mouse_down'),blk('st_mouse_x'),blk('st_mouse_y'),blk('st_distance_to'),blk('st_timer'),blk('st_reset_timer'),blk('st_set_drag'),blk('st_attr_of'),blk('st_username'),blk('st_current'),blk('st_days_2000')]},
+  {kind:'category',name:'Sensing',colour:'200',contents:[blk('st_touching'),blk('st_touching_color'),blk('st_key_pressed'),T('st_ask','Q',"What's your name?"),blk('st_answer'),blk('st_mouse_down'),blk('st_mouse_x'),blk('st_mouse_y'),blk('st_distance_to'),blk('st_timer'),blk('st_reset_timer'),blk('st_set_drag'),blk('st_attr_of'),blk('st_username'),blk('st_current'),blk('st_days_2000')]},
   {kind:'category',name:'Operators',colour:'120',contents:[
     {kind:'block',type:'math_arithmetic',inputs:{A:N(1),B:N(1)}},
     {kind:'block',type:'math_random_int',inputs:{FROM:N(1),TO:N(10)}},
@@ -8687,7 +8720,7 @@ const STAGE_HELP=[
  ['start',' Start',`<h3>Welcome to the Stage Lab!</h3><p>The Stage Lab is a Scratch-style world where your <b>characters (sprites)</b> follow code you build with snap-together blocks. Press <b>Run</b> (above the stage) to run everything and <b>Stop</b> to stop. The <b>magnifier</b> button next to them makes the stage bigger.</p><h3>Make something in 3 steps</h3><ul><li>Pick a character (or tap <b></b> to add one).</li><li>Drag blocks from the coloured categories and snap them under a <b> when green flag clicked</b> block.</li><li>Press <b>Run</b> and watch it happen!</li></ul><p style="opacity:.7">Tip: hover over any block to see what it does.</p>`],
  ['blocks',' Blocks',`<p>Blocks are grouped by colour — drag them out and snap them together. Each character has its <b>own</b> blocks, so click a character first.</p><ul>
  <li><b> Motion</b> — move, turn, glide, point, go to x/y, bounce on the edge.</li>
- <li><b> Looks</b> — say/think, costumes, backdrops, size, show/hide, effects, layers.</li>
+ <li><b> Looks</b> — say/think (type the words, or drop in a variable or a join block), costumes, backdrops, size, show/hide, effects, layers.</li>
  <li><b> Sound</b> — play sounds and set the volume.</li>
  <li><b> Music</b> — play notes and drums for a number of beats, choose an instrument, set the tempo.</li>
  <li><b> Events</b> — when the green flag/key/sprite is clicked, and broadcast &amp; receive messages.</li>
@@ -11291,6 +11324,9 @@ const CJ_WHATSNEW=[
  "Stage Lab: new Music blocks. Play notes and drums for a number of beats, choose an instrument and set the tempo.",
  "Stage Lab: a new touching colour block, and when key pressed now works with every letter and number key.",
  "Stage Lab: if on edge, bounce now bounces properly off the side walls.",
+ "Stage Lab: say, think and ask can now use a variable, the answer or a join block, so a sprite can say Your score is 7.",
+ "Stage Lab: sprites now turn to face their direction, with a new set rotation style block (all around, left-right, don't rotate).",
+ "Picture blocks (Years 1 and 2): new forwards, backwards and quarter turn blocks, for programming a character like a floor robot.",
  "3D World: show as many variables on the screen as you like (score, lives, high score) plus the timer. Drag them anywhere, and tap one to make it big. Variables now keep their value between runs, so a high score lasts.",
  "3D World: a new Full screen button, to play your finished game (or show it to the class) on the whole screen.",
  "Offline: CodeJump now works without Wi-Fi on a Mac too. Click Use offline at the top of the home page and follow the steps.",

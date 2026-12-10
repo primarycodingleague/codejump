@@ -52,7 +52,8 @@ try {
     await page.click('.ls-chip[data-f="tc"]');
     const cards = await page.$$eval('.ls-ucard', c => c.map(x => x.dataset.unit));
     ok(tcUnits.length >= 6 && cards.length === tcUnits.length && tcUnits.every(n => cards.includes(n)), 'Teach Computing lists its units (' + cards.join(', ') + ')');
-    ok(cards[0] === 'Sequencing sounds' && cards.includes("Variables in games"), 'in year order, Year 3 to Year 6');
+    const yr = n => LESSONS.find(l => l.tc && l.unit.startsWith(n + ' · ')).tc.year, ys = cards.map(yr);
+    ok(ys.every((y, k) => !k || ys[k - 1] <= y), 'in year order (' + ys.join(' ') + ')');
     ok(/Open Government Licence v3\.0/.test(await page.$eval('#ls-body', b => b.textContent)), 'with the Open Government Licence credit');
     await page.click('.ls-ucard[data-unit="Selection in quizzes"]');
     ok(await page.$$eval('.ls-card:not(.ls-ucard)', c => c.length) === 6 && /Year 5 · Programming B: Selection in quizzes/.test(await page.$eval('#ls-body', b => b.textContent)), 'a unit page shows its six lessons and the unit it follows');

@@ -41,6 +41,26 @@ ok(!D.bluetoothSupport({}).ok && D.bluetoothSupport({ bluetooth: { requestDevice
   r.stop();
   ok(RUN.isTilted({ x: -30, y: 0 }, 'left') && RUN.isTilted({ x: 0, y: -20 }, 'forward') && !RUN.isTilted({ x: 10, y: 5 }, 'any') && RUN.tiltAngle({ x: 0, y: 25 }, 'back') === 25, 'tilt directions and angles (15° counts as tilted)');
 }
+// the control blocks the lesson units lean on: repeat N times, repeat until a sensor condition, and if … else inside forever
+{
+  const h = new SimHub({ A: 'motor', B: 'tilt' }); await h.connect();
+  const N = n => ({ shadow: { type: 'math_number', fields: { NUM: n } } }), tilted = { block: { type: 'br_tilted', fields: { DIR: 'any' } } };
+  const light = c => ({ type: 'br_light', fields: { COL: c } });
+  const r = RUN.createRunner(h);
+  const chain = (...l) => { for (let i = l.length - 2; i >= 0; i--) l[i].next = { block: l[i + 1] }; return l[0]; }, wait = s => ({ type: 'br_wait', inputs: { SECS: N(s) } });
+  r.start({ blocks: { blocks: [chain({ type: 'br_when_run' },
+    { type: 'controls_repeat_ext', inputs: { TIMES: N(2), DO: { block: chain(light('#ff0000'), wait(0.05), { type: 'br_light_off' }, wait(0.05)) } } },
+    { type: 'br_motor_on', fields: { MOTOR: 'all' } },
+    { type: 'controls_whileUntil', fields: { MODE: 'UNTIL' }, inputs: { BOOL: tilted, DO: { block: wait(0.02) } } },
+    { type: 'br_motor_off', fields: { MOTOR: 'all' } },
+    { type: 'br_forever', inputs: { DO: { block: { type: 'controls_if', extraState: { hasElse: true }, inputs: { IF0: tilted, DO0: { block: light('#00ff00') }, ELSE: { block: light('#0000ff') } } } } } })] } });
+  await sleep(450); const reds = h.log.filter(e => e.join() === 'light,255,0,0').length, going = h.motors.A;
+  h.setTilt(30, 0); await sleep(150); const stopped = h.motors.A, green = h.colour.join();
+  h.setTilt(0, 0); await sleep(150); const blue = h.colour.join(), n = h.log.length; await sleep(200);
+  ok(reds === 2 && going === 100 && stopped === 0 && green === '0,255,0' && blue === '0,0,255', JSON.stringify([reds, going, stopped, green, blue]) + ' repeat 2 times, repeat until tilted, then if … else inside forever follows the sensor');
+  ok(h.log.length === n, 'a forever loop that sets the same colour again and again is not logged again and does not redraw the pretend hub’s panel (' + n + ' log entries)');
+  r.stop();
+}
 
 // ── the lab, with a fake Web Bluetooth hub ──
 function fakeBluetooth() {
@@ -133,6 +153,17 @@ ok(await page.evaluate(() => !document.body.classList.contains('bricklab-mode') 
   await p2.click('[data-tilt="left"]'); await sleep(300);
   ok(await p2.evaluate(() => brickLabApp._hub().colour.join() === '255,0,0'), 'tilting the pretend hub runs “when tilted”');
   await p2.click('#bkRun');
+  // a project that asks for the pretend hub (lesson starters) opens with it already on; Stop pretending drops the request
+  await p2.click('#bkDisconnect'); await sleep(100);
+  const noHub = await p2.evaluate(() => !brickLabApp._hub() && !!document.getElementById('bkSim'));
+  await p2.evaluate(() => brickLabApp.setProject({ title: 'Lesson', pretend: true, sim: { A: 'motor', B: 'distance' }, blocks: { blocks: { languageVersion: 0, blocks: [{ type: 'br_when_run', x: 20, y: 20,
+    next: { block: { type: 'br_forever', inputs: { DO: { block: { type: 'br_motor_on', fields: { MOTOR: 'all' } } } } } } }] } } })); await sleep(200);
+  const auto = await p2.evaluate(() => { const h = brickLabApp._hub(); return !!h && h.kind === 'sim' && h.state === 'connected' && h.ports.B.device === 'distance' && brickLabApp.getProject().pretend === true && !!document.querySelector('[data-dist]'); });
+  // the slider is not rebuilt under the pupil's finger while a forever loop keeps switching the motor on
+  await p2.click('#bkRun'); await sleep(200);
+  const same = await p2.evaluate(async () => { const a = document.querySelector('[data-dist]'); await new Promise(r => setTimeout(r, 300)); return a === document.querySelector('[data-dist]') && brickLabApp._hub().motors.A === 100; });
+  await p2.click('#bkRun'); await p2.click('#bkDisconnect'); await sleep(100);
+  ok(noHub && auto && same && await p2.evaluate(() => brickLabApp.getProject().pretend === undefined && !brickLabApp._hub()), 'a project with pretend: true opens with the pretend hub on (ports from the project); its controls stay put while a forever loop runs; Stop pretending drops the request');
   // other labs are unaffected
   await p2.evaluate(() => startNewStage('ks2')); await sleep(600);
   ok(await p2.evaluate(() => projectType === 'stage' && document.body.classList.contains('stage-mode') && !document.body.classList.contains('bricklab-mode')), 'the Stage Lab still opens normally');

@@ -23,8 +23,10 @@ export class SimHub extends HubBase {
   setup() { return { A: this.ports.A.device, B: this.ports.B.device }; }
   setTilt(x, y) { const p = this.portWith('tilt'); if (!p) return; this.values[p] = { tilt: { x: Math.round(x), y: Math.round(y) } }; this.emit('value', p); }
   setDistance(n) { const p = this.portWith('distance'); if (!p) return; this.values[p] = { distance: Math.round(n) }; this.emit('value', p); }
-  motor(port, power) { if (this.state !== 'connected' || !this.ports[port] || this.ports[port].device !== 'motor') return; this.motors[port] = Math.max(-100, Math.min(100, Number(power) || 0)); this.log.push(['motor', port, this.motors[port]]); this.emit('change'); }
+  // a command that changes nothing (a forever loop setting the same power or colour again and again) is not logged and does not
+  // redraw the panel, so the tilt pad and distance slider stay usable while such a loop runs
+  motor(port, power) { if (this.state !== 'connected' || !this.ports[port] || this.ports[port].device !== 'motor') return; const v = Math.max(-100, Math.min(100, Number(power) || 0)); if (v === this.motors[port]) return; this.motors[port] = v; this.log.push(['motor', port, v]); this.emit('change'); }
   brake(port) { this.motor(port, 0); }
   stopAll() { for (const p of Object.keys(this.motors)) this.motors[p] = 0; this.log.push(['stop']); this.emit('change'); }
-  light(r, g, b) { if (this.state !== 'connected') return; this.colour = [r, g, b]; this.log.push(['light', r, g, b]); this.emit('change'); }
+  light(r, g, b) { if (this.state !== 'connected') return; if (this.colour.join() === [r, g, b].join()) return; this.colour = [r, g, b]; this.log.push(['light', r, g, b]); this.emit('change'); }
 }

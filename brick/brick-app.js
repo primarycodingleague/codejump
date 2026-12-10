@@ -57,8 +57,12 @@ export function mount(root, host) {
     const sim = p.sim && typeof p.sim === 'object' ? p.sim : {};
     let blocks = p.blocks && typeof p.blocks === 'object' ? p.blocks : BL.starterProgram();
     try { if (JSON.stringify(blocks).length > 500000) blocks = BL.starterProgram(); } catch (e) { blocks = BL.starterProgram(); }
-    return { v: 1, title: String(p.title || 'My hub project').slice(0, 40), hub: 'wedo2', blocks, sim: { A: ok(sim.A) ?? 'motor', B: ok(sim.B) ?? 'tilt' } };
+    const out = { v: 1, title: String(p.title || 'My hub project').slice(0, 40), hub: 'wedo2', blocks, sim: { A: ok(sim.A) ?? 'motor', B: ok(sim.B) ?? 'tilt' } };
+    if (p.pretend === true) out.pretend = true; // lesson starters: open with the pretend hub already switched on
+    return out;
   }
+  // a project that asks for the pretend hub gets it when it opens, unless a hub (real or pretend) is already connected
+  function autoSim() { if (proj.pretend && !(hub && hub.state !== 'disconnected')) { const h = new SimHub(proj.sim); useHub(h); h.connect(); everConnected = true; } }
   function load(p) {
     proj = clean(p);
     if (ws) { quiet = true; try { ws.clear(); Blockly.serialization.workspaces.load(proj.blocks, ws); ws.clearUndo(); } catch (e) { ws.clear(); } finally { quiet = false; } }
@@ -81,7 +85,7 @@ export function mount(root, host) {
     if (!support.ok) return;
     try {
       const h = again && hub && hub.kind === 'wedo2' ? hub : new WeDo2Hub(host.bluetooth || navigator.bluetooth);
-      if (!(again && h === hub)) { if (hub && hub.kind === 'sim') hub.disconnect(); await h.request(); useHub(h); } // the picker: straight from the tap
+      if (!(again && h === hub)) { if (hub && hub.kind === 'sim') hub.disconnect(); await h.request(); useHub(h); if (proj.pretend) { delete proj.pretend; if (host.onChange) host.onChange(); } } // the picker: straight from the tap
       panel(); await h.connect(); everConnected = true; lost = false;
       h.light(0, 0, 255); toast('Connected to ' + h.name + '.');
     } catch (e) {
@@ -91,7 +95,7 @@ export function mount(root, host) {
     panel();
   }
   function trySim() { if (hub && hub.kind !== 'sim') { runner.stop(); hub.disconnect(); } const h = new SimHub(proj.sim); useHub(h); h.connect(); everConnected = true; panel(); }
-  function disconnect() { runner.stop(); if (hub) hub.disconnect(); if (hub && hub.kind === 'sim') { for (const f of offHub) f(); offHub = []; hub = null; } lost = false; bar(); panel(); }
+  function disconnect() { runner.stop(); if (hub) hub.disconnect(); if (hub && hub.kind === 'sim') { for (const f of offHub) f(); offHub = []; hub = null; if (proj.pretend) { delete proj.pretend; if (host.onChange) host.onChange(); } } lost = false; bar(); panel(); }
 
   // ── the panel ──
   const DEV = { motor: ['Motor', ICON.motor], tilt: ['Tilt sensor', ICON.tilt], distance: ['Distance sensor', ICON.distance], unknown: ['Something we don’t know', ICON.plug] };
@@ -116,11 +120,13 @@ export function mount(root, host) {
     }
     if (on) {
       h += `<div class="bk-row">${ICON.battery}<span>${hub.battery != null ? 'Battery ' + hub.battery + '%' : hub.batteryLow ? 'Battery low' : 'Battery OK'}</span>${hub.batteryLow ? '<b class="bk-low">Change the batteries soon</b>' : ''}</div>`;
+      // the pretend hub's light sits above the ports, so it is in view on a short screen without scrolling the panel
+      const c = sim ? hub.colour : null, lightRow = `<div class="bk-row">${c ? `<i class="bk-swatch" style="background:rgb(${c.join(',')})"></i>` : ''}<span>${sim ? 'Hub light' : 'The hub’s light shows the colour your blocks choose.'}</span></div>`;
+      if (sim) h += lightRow;
       h += ['A', 'B'].map(p => { const d = hub.ports[p] && hub.ports[p].device, D = DEV[d]; return `<div class="bk-port${d ? '' : ' empty'}"><div class="bk-port-h"><span class="bk-letter">${p}</span>${D ? D[1] + `<b>${D[0]}</b>` : '<b>Nothing plugged in</b>'}</div>${d ? reading(p) : ''}
         ${sim ? `<select class="bk-pick" data-port="${p}" aria-label="What is plugged into port ${p}"><option value="">Nothing</option>${['motor', 'tilt', 'distance'].map(k => `<option value="${k}"${d === k ? ' selected' : ''}>${DEV[k][0]}</option>`).join('')}</select>` : ''}</div>`; }).join('');
       if (sim) h += simControls();
-      const c = sim ? hub.colour : null;
-      h += `<div class="bk-row">${c ? `<i class="bk-swatch" style="background:rgb(${c.join(',')})"></i>` : ''}<span>${sim ? 'Hub light' : 'The hub’s light shows the colour your blocks choose.'}</span></div>`;
+      if (!sim) h += lightRow;
       h += `<div class="bk-acts"><button class="bk-btn" id="bkDisconnect">${sim ? 'Stop pretending' : 'Disconnect'}</button></div>`;
     }
     h += `<p class="bk-small">Works with LEGO® Education WeDo 2.0. LEGO is a trademark of the LEGO Group, which does not sponsor, authorise or endorse CodeJump.</p>`;
@@ -170,7 +176,7 @@ export function mount(root, host) {
   try { ws.connectionChecker.doTypeChecks = () => true; } catch (e) { /* older Blockly */ }
   ws.addChangeListener(e => { if (quiet || e.isUiEvent) return; clearTimeout(saveT); saveT = setTimeout(saveBlocks, 300); });
   let saveT = 0;
-  load(proj); panel(); bar(); panes();
+  load(proj); autoSim(); panel(); bar(); panes();
   // portrait tablets: one pane at a time, Code or Hub (CodeJump's switch at the bottom; brick-app.css shows the chosen one)
   function panes() { if (window.cjPanes && root.isConnected && document.body.classList.contains('bricklab-mode')) window.cjPanes([['code', 'Code', 'i-code'], ['hub', 'Hub', 'i-bricklab']]); }
   const onWinResize = () => { if (ws) Blockly.svgResize(ws); };
@@ -186,7 +192,7 @@ export function mount(root, host) {
   function getProject() { saveBlocks(); return JSON.parse(JSON.stringify(proj)); }
   return {
     getProject,
-    setProject(p) { runner.stop(); bar(); load(p); panel(); },
+    setProject(p) { runner.stop(); bar(); load(p); autoSim(); panel(); },
     resume() { panes(); if (ws) setTimeout(() => Blockly.svgResize(ws), 0); panel(); },
     pause() { runner.stop(); bar(); saveBlocks(); },
     destroy() { destroyed = true; runner.stop(); if (hub) hub.disconnect(); for (const f of offHub) f(); ro.disconnect(); document.removeEventListener('visibilitychange', offPage); window.removeEventListener('pagehide', bye); window.removeEventListener('resize', onWinResize); if (ws) ws.dispose(); root.innerHTML = ''; },

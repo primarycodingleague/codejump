@@ -75,7 +75,7 @@ children, by Primary Coding League in partnership with Primary Coding Clubs.
 - **App (`brick/brick-app.js` + `.css`, scoped `.bk`):** blocks left, hub panel right (state, name, battery, port cards with live
   readings, light swatch, pretend-hub tilt pad + distance slider + port pickers, Reconnect after a lost hub — no reload, no picker),
   the message "Brick Lab needs Chrome or Edge on a Chromebook, Windows PC, Mac or Android tablet." when `bluetoothSupport()` fails.
-  `requestDevice` is the FIRST await after the tap (transient activation). Project = `{v, title, hub:'wedo2', blocks, sim:{A,B}}`.
+  `requestDevice` is the FIRST await after the tap (transient activation). Project = `{v, title, hub:'wedo2', blocks, sim:{A,B}, pretend?}` (`pretend: true` = open on the pretend hub; lesson starters use it).
   Live parts `code` {blocks} and `info` {title}; the hub stays on each pupil's own device.
 - **Host glue (mirrors the App Lab):** `brickLabBase/loadBrickLab/brickLabData/brickLabApp/brickLabCurrent/startNewBrickLab/
   enterBrickLabUI/exitBrickLabUI`, `body.bricklab-mode`, `#bricklab-ui`, payload `bricklab`, tile `data-pt="bricklab"`, home tile + slide
@@ -235,20 +235,33 @@ children, by Primary Coding League in partnership with Primary Coding Clubs.
 - Lesson pictures (3D) and `home/world3d.jpg` regenerated; help/Teacher Guide credit Kenney. `make-starters.mjs` takes a comma list of ids.
 
 ## Teach Computing units (10 Dec 2026, CJ_VERSION 2026.12.10, branch `claude/teach-computing-units`, NOT on main yet) — Charlie: "Lots of schools use the Teach Computing / Oak National Academy curriculum… could we recreate those [Scratch sample files] for Code Jump, so schools could make the switch?"
-- **What:** six units (36 lessons) that follow the Teach Computing Curriculum (TCC) Key Stage 2 programming units lesson by lesson: same
-  order, same objectives, one block of 6, a single year group. `tc3a` Sequencing sounds (Y3, Hilltop Band) · `tc3b` Events and actions in
-  programs (Y3, Skitter the beetle + Doodle the crayon) · `tc4a` Repetition in shapes (Y4, **Turtle Lab**) · `tc4b` Repetition in games
-  (Y4, night fairground) · `tc5b` Selection in quizzes (Y5, Quill's quiz club) · `tc6a` Variables in games (Y6, sports day). Oak's
-  computing units are a rewrite of the same TCC units, so these serve both. **Not done yet:** KS1 (Y1 B animations, Y2 B quizzes → KS1
-  Stage editor), Y6 B Sensing movement (micro:bit emulator), and the units with no Code Jump equivalent (Y1 A / Y2 A floor robots, Y5 A Crumble).
+- **What:** twelve units (72 lessons) that follow EVERY Teach Computing Curriculum (TCC) programming unit, Years 1–6, lesson by lesson:
+  same order, same objectives, one block of 6, a single year group. Oak's computing units are a rewrite of the same TCC units, so these
+  serve both. Built in two rounds of 6 parallel agents (KS2 Stage/Turtle first; Charlie then asked for "all the units for all year groups").
+  | Unit file | TCC unit | Lab | Our setting |
+  | `tc1a` | Y1 A Moving a robot (floor robot) | KS1 picture blocks | Digby the rover on floor mats (`fwd`/`back`/`qR`/`qL`) |
+  | `tc1b` | Y1 B Programming animations | KS1 picture blocks | Lilypad Pond (Squelch, Paddle, Bubbles, Zizz) |
+  | `tc2a` | Y2 A Robot algorithms (floor robot) | KS1 picture blocks | Zippy the delivery robot, Parcel Town mats |
+  | `tc2b` | Y2 B Programming quizzes | KS1 picture blocks | Zib's Moon base quiz (pages, tap, messages) |
+  | `tc3a` | Y3 A Sequencing sounds | Stage | Hilltop Band (Music blocks; a 7-key piano) |
+  | `tc3b` | Y3 B Events and actions in programs | Stage | Skitter the beetle in hedge mazes, Doodle the crayon (pen) |
+  | `tc4a` | Y4 A Repetition in shapes | **Turtle** | typed Logo, no story |
+  | `tc4b` | Y4 B Repetition in games | Stage | night fairground (Glim, Cog, Jive, Rumba) |
+  | `tc5a` | Y5 A Selection in physical computing (Crumble) | **Brick Lab**, pretend hub | light, motor, tilt/distance sensor as the switch |
+  | `tc5b` | Y5 B Selection in quizzes | Stage | Quill's quiz club (touching colour, ask/answer) |
+  | `tc6a` | Y6 A Variables in games | Stage | sports day (Hattie, Fitz, Skip) |
+  | `tc6b` | Y6 B Sensing movement (micro:bit) | Stage micro:bit emulator | Trail Club (Rowan); compass, step counter |
+  Where TCC uses physical kit (floor robots, Crumble, micro:bit) ours is on screen; every such plan says so and where the real kit fits.
+  tc6b may say "micro:bit" (the device's name); the IP note in the emulator section still applies (no logo, never "official").
 - **Licence rules (keep to these):** TCC and Oak are Open Government Licence v3.0 → structure, lesson titles and objectives may be reused
   WITH the credit (Raspberry Pi Foundation and STEM Learning + a link to the OGL; `LS_TC_CREDIT`). Their pupil projects are NOT covered
   (scratch.mit.edu, Scratch artwork, some are remixes of third parties) → every starter is our own project, own characters, same
   programming job; all plan/pupil text is our own; lesson text never names another product. Never say or imply endorsement.
 - **Data:** `lessons/units/tc??.js`; each lesson has `tc: {year, unit: 'Programming A|B: <title>', lesson, title: '<TCC lesson title>'}`.
   Starters/answers/pictures `lessons/builds/tc??/unit.mjs` + wrappers `lessons/builds/tc??-N-word.mjs`; tests `tests/unit-tc??.test.mjs`
-  (529 checks: data, every starter opens with its card, every answer does its promise and the bare starter doesn't, projects vs criteria).
-  Built by 6 parallel agents from the public unit guides (lesson plans are behind a login, so activities follow the guides' summaries).
+  (about 1,170 checks: data, every starter opens with its card, every answer does its promise and the bare starter doesn't, projects vs
+  criteria). Written from the public unit guides (TCC lesson plans are behind a login, so activities follow the guides' summaries);
+  the teacher/pupil text has NOT been read through by a person yet.
 - **Library:** chip **Teach Computing** (`_lsFilter='tc'`, only when such units exist) = the units in year order + intro + credit; unit
   cards get a "Teach Computing Year N" tag; unit page and lesson page (`lessonTcHTML`, `.ls-tc`) and the printed plan say which TCC lesson
   it follows, with the credit. Teacher Guide paragraph; lessons/units/README.md. Test: lessons.test.mjs (6 checks).
@@ -258,11 +271,21 @@ children, by Primary Coding League in partnership with Primary Coding Clubs.
   (`stTouchingColor`: draws the stage without the sprite and the sprite alone on two hidden canvases by swapping the global `ctx`, compares
   pixels in the sprite's box, tolerance 30 a channel, scene cached per frame via `stFrameNo`). `st_when_key`/`st_key_pressed` take every
   letter and digit (`stKeyOptions`, `ST_KEYMAP`). `st_edge_bounce` fixed: side walls use 360−dir (it used 540−dir for every wall, so sprites stuck).
-- **Stage gaps the agents hit (not fixed; each matters to teachers coming from Scratch):** say/think take typed text only (no "say
-  (join … score)"; most number slots are fields, not inputs) · KS2 sprites don't visibly rotate · no duplicate sprite / copy a whole script
-  to another sprite · a held key re-runs its script every frame (10 steps ≈ 600 px a second) and a very short tap can be missed · the pen
-  draws one line per frame · hidden sprites still get clicks · a starter always opens on the first sprite · no "change pen colour by" ·
-  the touching-colour picker is Blockly's 70 swatches (matching needs the same swatch) · Logo: a missing `end` gives a confusing message.
+- **Also changed for these units:** say/think/ask take a VALUE (slot TXT / Q; `txt()` in stRunOne, `stSayStr`; old `<field name="TXT">`
+  XML is upgraded as it loads by `stUpgradeDom` via wrapped `Blockly.Xml.domToWorkspace/domToBlock`, table `ST_FIELD_TO_INPUT`, which also
+  holds `mb_show_number` N→NUM; in code use `stSetText(block,'TXT',words)`) · KS2 sprites turn with their direction (`stSpriteTurn`, sprite
+  `rot` 'all'|'lr'|'none', block `st_set_rotation`; the micro:bit never turns) · KS1 blocks `fwd`/`back` (the way the character faces, on the
+  48 × 38 grid) and `qR`/`qL` (quarter turns) · KS1 GO while running = Stop first, so a run always starts from the start square · KS1 Stop
+  restores characters on every page the run visited (`ks1DoPageSwitch` snapshots) · micro:bit: `mb_show_number` takes a value, "on button
+  pressed" fires once per press, `MB_ARROWS` fixed · Brick Lab: project field `pretend: true` opens on the pretend hub (all tc5a starters),
+  Hub light row above the ports, sim.js skips no-op motor/light commands (a forever loop made the tilt pad unclickable), Lesson card moved
+  right of the toolbox on wide screens.
+- **Stage gaps still open (each matters to teachers coming from Scratch):** most NUMBER slots are still fields, not inputs (no "change x by
+  (speed)"; the same `ST_FIELD_TO_INPUT` upgrade would do it) · no duplicate sprite / copy a whole script to another sprite · a held key
+  re-runs its script every frame (10 steps ≈ 600 px a second) and a very short tap can be missed · the pen draws one line per frame ·
+  hidden sprites still get clicks · a starter always opens on the first sprite · no "change pen colour by" · the touching-colour picker is
+  Blockly's 70 swatches · no "else if" · KS1: only the pop sound; the hop number is height not count; mat squares are small (48 × 38 px
+  steps) · Logo: a missing `end` gives a confusing message.
 
 ## Lesson units for every lab (21 Oct 2026; LIVE on main since 24 Oct 2026, CJ_VERSION 2026.10.24, WITHOUT the Print Lab and its Maple Street Makers unit — main's lessons.js drops UPrint and the two print lessons, offline/make-list.mjs has no 'print' dir) — Charlie: "proper units" for all the labs
 - Built by 8 parallel agents (a multi-agent workflow), one per lab, then merged and re-tested. 18 lessons per lab (3 blocks of 6: Years 3–4,

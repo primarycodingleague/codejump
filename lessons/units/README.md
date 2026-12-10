@@ -10,9 +10,11 @@ in the unit's `LESSONS`: lessons.js moves that lesson object there and applies t
 
 ## Units that follow the Teach Computing Curriculum (`tc*.js`)
 
-`tc3a.js` Sequencing sounds · `tc3b.js` Events and actions in programs · `tc4a.js` Repetition in shapes (Turtle Lab) ·
-`tc4b.js` Repetition in games · `tc5b.js` Selection in quizzes · `tc6a.js` Variables in games. Each follows the Teach Computing
-(and Oak National Academy) Key Stage 2 programming unit of the same name lesson by lesson: same order, same learning
+`tc1a.js` Moving a robot · `tc1b.js` Programming animations · `tc2a.js` Robot algorithms · `tc2b.js` Programming quizzes (all four
+in the KS1 picture blocks) · `tc3a.js` Sequencing sounds · `tc3b.js` Events and actions in programs · `tc4a.js` Repetition in shapes
+(Turtle Lab) · `tc4b.js` Repetition in games · `tc5a.js` Selection in physical computing (Brick Lab, pretend hub) · `tc5b.js`
+Selection in quizzes · `tc6a.js` Variables in games · `tc6b.js` Sensing movement (the Stage Lab's on-screen micro:bit). Each follows
+the Teach Computing (and Oak National Academy) programming unit of the same name lesson by lesson: same order, same learning
 objectives, six lessons, one block, a single year group. Every lesson carries
 `tc: { year, unit: 'Programming A|B: <unit title>', lesson, title: '<their lesson title>' }`; the library's **Teach Computing**
 chip lists these units and each lesson shows which lesson it follows with the credit line (`LS_TC_CREDIT` in build-and-play.html).

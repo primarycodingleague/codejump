@@ -385,7 +385,7 @@ body.a11y-reduce .hm-slide{transition:none;}
 body.ks1-mode #lesson-guide .lg-d{font-size:17px;}
 /* where the card starts (pupils can drag it anywhere): over empty space, not the controls a lesson asks them to use */
 body.stage-mode:not(.ks1-mode) #lesson-guide{right:auto;left:136px;}
-body.ai-mode #lesson-guide{right:auto;left:16px;}@media (min-width:900px){body.web-mode #lesson-guide{right:auto;left:282px;}body.applab-mode #lesson-guide{right:auto;left:252px;}}body.bricklab-mode #lesson-guide{right:auto;left:16px;}body.train-mode #lesson-guide{right:auto;left:16px;}body.robot-mode #lesson-guide{right:auto;left:16px;}body.craft-mode #lesson-guide{right:auto;left:16px;}
+body.ai-mode #lesson-guide{right:auto;left:16px;}@media (min-width:900px){body.web-mode #lesson-guide{right:auto;left:282px;}body.applab-mode #lesson-guide{right:auto;left:252px;}}body.bricklab-mode #lesson-guide{right:auto;left:16px;}@media (min-width:1180px){body.bricklab-mode #lesson-guide{left:440px;}}body.train-mode #lesson-guide{right:auto;left:16px;}body.robot-mode #lesson-guide{right:auto;left:16px;}body.craft-mode #lesson-guide{right:auto;left:16px;}
 body:not(.stage-mode):not(.turtle-mode):not(.critter-mode):not(.threed-mode):not(.robot-mode):not(.ai-mode):not(.train-mode):not(.craft-mode):not(.web-mode):not(.applab-mode):not(.bricklab-mode):not(.print3d-mode) #lesson-guide{bottom:auto;top:104px;}
 @media (max-width:820px){body.stage-mode:not(.ks1-mode) #lesson-guide{left:16px;}}
 /* ── Lesson slides: the presenter (#ls-present). Slides are 16:9 and sized in cqw (1cqw = 1% of the slide's width),
@@ -5860,11 +5860,11 @@ function stSpriteTurn(c,s){if(s.dir==null)return;const co=curCostume(s);if(co&&c
 // set the words of a say / think / ask block made in code (they are a text block plugged into the block, not a field)
 function stSetText(b,input,text){let c=b.getInputTargetBlock(input);if(!c){c=b.workspace.newBlock('text');c.setShadow(true);if(c.initSvg){c.initSvg();c.render();}b.getInput(input).connection.connect(c.outputConnection);}c.setFieldValue(String(text),'TEXT');}
 // Older projects kept those words in a text field on the block. As their XML loads, the field becomes a text block in the new slot.
-const ST_FIELD_TO_INPUT={st_say:'TXT',st_say_secs:'TXT',st_think:'TXT',st_think_secs:'TXT',st_ask:'Q'};
+const ST_FIELD_TO_INPUT={st_say:'TXT',st_say_secs:'TXT',st_think:'TXT',st_think_secs:'TXT',st_ask:'Q',mb_show_number:'N'}; // micro:bit "show number": field N became the number slot NUM
 function stUpgradeDom(dom){try{if(!dom||!dom.getElementsByTagName)return dom;const all=[dom].concat(Array.from(dom.getElementsByTagName('block')),Array.from(dom.getElementsByTagName('shadow')));
   for(const b of all){const f=b.getAttribute&&ST_FIELD_TO_INPUT[b.getAttribute('type')];if(!f)continue;
     for(const c of Array.from(b.childNodes)){if(c.nodeType!==1||c.nodeName.toLowerCase()!=='field'||c.getAttribute('name')!==f)continue;
-      const X=Blockly.utils.xml,v=X.createElement('value'),sh=X.createElement('shadow'),fl=X.createElement('field');v.setAttribute('name',f);sh.setAttribute('type','text');fl.setAttribute('name','TEXT');fl.appendChild(X.createTextNode(c.textContent||''));sh.appendChild(fl);v.appendChild(sh);b.replaceChild(v,c);}}}catch(e){}return dom;}
+      const X=Blockly.utils.xml,v=X.createElement('value'),sh=X.createElement('shadow'),fl=X.createElement('field');const isNum=f==='N';v.setAttribute('name',isNum?'NUM':f);sh.setAttribute('type',isNum?'math_number':'text');fl.setAttribute('name',isNum?'NUM':'TEXT');fl.appendChild(X.createTextNode(c.textContent||''));sh.appendChild(fl);v.appendChild(sh);b.replaceChild(v,c);}}}catch(e){}return dom;}
 function stStampSprite(s){const c=stPen();c.save();c.translate(s.x,s.y);const sc=(s.size||100)/100*costumeK(s);c.scale(sc,sc);stSpriteTurn(c,s);if(s.visible!==false)paintSpriteCostume(c,s);c.restore();}
 // ── Sound (built-in synthesized sounds via Web Audio — no asset files) ──
 let stAudio=null,stMasterGain=null,stVolume=100,stSources=[];
@@ -5958,7 +5958,7 @@ function* stRunOne(b,s,depth){if(depth>60)return;const t=b.type;const num=f=>{co
     case'mb_clear':mbState(s).leds=Array(25).fill(0);break;
     case'mb_plot':{const o=mbState(s),x=MB_CLAMP(num('X')),y=MB_CLAMP(num('Y'));o.leds[y*5+x]=9;break;}
     case'mb_unplot':{const o=mbState(s),x=MB_CLAMP(num('X')),y=MB_CLAMP(num('Y'));o.leds[y*5+x]=0;break;}
-    case'mb_show_number':{const o=mbState(s),str=String(Math.round(num('N')));
+    case'mb_show_number':{const o=mbState(s),str=String(Math.round(stNum(stEval(b.getInputTargetBlock('NUM'),s))));
       if(str.length===1){mbSetGlyph(o,str);}
       else{const cols=mbStringCols(str),per=4;
         for(let pos=-1;pos<=cols.length&&stagePlaying;pos++){o.leds=Array(25).fill(0);
@@ -6197,8 +6197,10 @@ function ks1Steps(s,base){const sp=s._ks1speed||2,f=sp===1?1.8:(sp===3?0.5:1);re
 // Switch the active KS1 page mid-play: drop running scripts, swap the sprite set + backdrop, start the new page's scripts.
 function ks1DoPageSwitch(n){const p=stageState&&stageState.pages;if(!p||!p[n])return;
   stFibers=[];ks1TapHats=[];ks1BumpHats=[];ks1MsgHats=[];
+  stageState.sprites.forEach(s=>{s._pg=stMbStart;s.say='';s.sayT=0;}); // _pg = this run (stMbStart) has a start snapshot of the character: the page being left has one from the flag or an earlier switch
   stageState.pageIdx=n;stageState.sprites=p[n].sprites;stageState.backdropIdx=p[n].backdropIdx||0;
-  stageState.sprites.forEach(s=>{s._sx=s.x;s._sy=s.y;s._sdir=s.dir;s._ks1speed=2;s.say='';s.sayT=0;s.visible=(s.visible!==false);});
+  // a page seen for the first time in this run is remembered as it is; a page come back to starts again as it was (so Stop can put every page back)
+  stageState.sprites.forEach(s=>{if(s._pg===stMbStart){s.x=s._sx;s.y=s._sy;s.dir=s._sdir;s.visible=(s._svis!==false);s.size=s._ssize||100;}else{s._pg=stMbStart;s._sx=s.x;s._sy=s.y;s._sdir=s.dir;s._svis=s.visible;s._ssize=s.size;}s._ks1speed=2;s.say='';s.sayT=0;});
   stageState.sprites.forEach(s=>ks1CollectHats(s));
   if(typeof ks1RenderPages==='function')ks1RenderPages();}
 function* ks1Move(s,dx,dy){const steps=ks1Steps(s,8);for(let i=0;i<steps&&stagePlaying;i++){s.x=Math.max(8,Math.min(CW-8,s.x+dx/steps));s.y=Math.max(8,Math.min(CH-8,s.y+dy/steps));yield 0;}}
@@ -6245,7 +6247,8 @@ function ks1CollectHats(s){(s.ks1||[]).forEach(scr=>{if(!scr.length)return;const
 function ks1BumpCheck(){if(!stageState)return;ks1BumpHats.forEach(h=>{const touch=stageState.sprites.some(o=>o!==h.s&&o.visible&&h.s.visible&&Math.hypot(o.x-h.s.x,o.y-h.s.y)<((h.s.size||100)*costumeK(h.s)+(o.size||100)*costumeK(o))*0.22);if(touch&&!h.was)ks1Start(h.body,h.s);h.was=touch;});}
 
 function stageStart(){if(!stageState)return;
-  stageSaveCurrent();           // capture the selected sprite's latest edits first
+  if(stagePlaying&&keyStage==='ks1')stageStop(); // picture blocks: GO always starts from where the characters began (a second GO used to carry on from where they had got to, and STOP then lost the real start)
+  stageSaveCurrent();          // capture the selected sprite's latest edits first
   stagePlaying=true;stFibers=[];stKeyHats=[];stClickHats=[];stMbBtnHats=[];stMbShakeHats=[];stMbGestureHats=[];stMbLogoHats=[];stMbRadioNumHats=[];stMbRadioStrHats=[];stRadioQ=[];stMbStart=performance.now();stMbTempo=120;stMbSensors=Object.assign({},MB_SENSOR_DEFAULTS);stMbUses={};stMbGestureUsed={};stMbPanelPos=null;_mbPanelDrag=null;_mbTiltState={x:0,y:0};_mbPress=null;_mbSlider=null;ks1TapHats=[];ks1BumpHats=[];ks1MsgHats=[];stPendingPage=null;stRecvHats=[];stCloneHats=[];stBackdropHats=[];stClones=[];stScore=0;stScoreUsed=false;stTimerBase=performance.now();stAnswer='';stFinishAsk();stTempo=60;stNoteLog=[];stSceneFor=null;
   defineStageBlocks();
   // First pass: build each sprite's headless workspace and collect ALL hats (so broadcasts/clones see every sprite).
@@ -6278,13 +6281,14 @@ function stageSetStatus(t,kind){const el=document.getElementById('stage-status')
 function stageStop(){stagePlaying=false;stFibers=[];stKeyHats=[];stClickHats=[];stMbBtnHats=[];stMbShakeHats=[];stMbGestureHats=[];stMbLogoHats=[];stMbRadioNumHats=[];stMbRadioStrHats=[];stRadioQ=[];ks1TapHats=[];ks1BumpHats=[];ks1MsgHats=[];_mbPress=null;_mbSlider=null;_mbPanelDrag=null;if(typeof mbStopMic==='function')mbStopMic();stRecvHats=[];stCloneHats=[];stBackdropHats=[];stClones=[];if(typeof stStopSounds==='function')stStopSounds();if(typeof stFinishAsk==='function')stFinishAsk();
   const gf=document.getElementById('btn-greenflag');if(gf)gf.classList.remove('active');
   stageSetStatus('Stopped. Press Run to start again.');
+  if(stageState&&stageState.pages&&keyStage==='ks1')stageState.pages.forEach(p=>p.sprites.forEach(s=>{if(p.sprites!==stageState.sprites&&s._pg===stMbStart&&s._sx!=null){s.x=s._sx;s.y=s._sy;s.dir=s._sdir;s.visible=(s._svis!==false);s.size=s._ssize||100;s.say='';s.sayT=0;}s._pg=0;})); // KS1: the pages this run went through go back to how they started too
   if(stageState)stageState.sprites.forEach(s=>{if(s._sx!=null){s.x=s._sx;s.y=s._sy;s.dir=s._sdir;s.rot=s._srot||s.rot||'all';s.visible=(s._svis!==false);s.size=s._ssize||100;if(s._scostume!=null)s.costumeIdx=s._scostume;}s._z=0;s.fx={};s.say='';s.sayT=0;if(s._ws){try{s._ws.dispose();}catch(e){}s._ws=null;}});
 }
 function stageFrame(){if(!stagePlaying||!stageState)return;stFrameNo++;
   // "when key pressed" hats: while a key is held, (re)start its script once it's finished.
   stKeyHats.forEach(h=>{const code=ST_KEYMAP[h.key];if(code&&keys[code]&&!stFibers.some(f=>f.hat===h))stStartScript(h.first,h.s,h);});
  // micro:bit "on button pressed" hats (Akeyboard A, Bkeyboard B)
-  stMbBtnHats.forEach(h=>{if(mbBtnDown(h.btn,h.s)&&!stFibers.some(f=>f.hat===h))stStartScript(h.first,h.s,h);});
+  stMbBtnHats.forEach(h=>{const d=mbBtnDown(h.btn,h.s);if(!d)h._dn=false;else if(!h._dn&&!stFibers.some(f=>f.hat===h)){h._dn=true;stStartScript(h.first,h.s,h);}}); // once for each press, however long the button is held
   stRadioPump(); // deliver queued micro:bit radio messages
   mbTiltGestures(); // fire tilt-left/right / logo-up/down gestures when tilt sliders cross the threshold
  if(stMbMic.active)mbMicLevel(); // live microphone sound level
@@ -6483,7 +6487,7 @@ const MB_MEL_PITCH=[0,262,294,330,349,392,440,494,523];
 // 8-step custom melody string ("53231000", digits 0–8) [[freq,sec],…] at the given tempo.
 function mbMelodyFromString(val,tempo){const beat=60000/(tempo||120)/1000,seq=[];for(let i=0;i<8;i++){const n=parseInt((val||'')[i]||'0',10)||0;seq.push([MB_MEL_PITCH[Math.max(0,Math.min(8,n))],beat]);}return seq;}
 const MB_GESTURES=[['shake','shake'],['logo up','logo_up'],['logo down','logo_down'],['screen up','screen_up'],['screen down','screen_down'],['tilt left','tilt_left'],['tilt right','tilt_right'],['free fall','free_fall'],['3g','3g'],['6g','6g'],['8g','8g']];
-const MB_ARROWS={North:'..#...###.#.#.#..#....#..',NorthEast:'..####...###..#.#.#...#....',East:'..#....#.#####...#...#..',SouthEast:'#.....#...#.#..##...###..',South:'..#....#..#.#.#.###...#..',SouthWest:'###..##...#.#.....#.....#',West:'..#...#..#####.#....#..',NorthWest:'....#...#.#.#..##...###..'};
+const MB_ARROWS={North:'..#...###.#.#.#..#....#..',NorthEast:'..###...##..#.#.#...#....',East:'..#.....#.#####...#...#..',SouthEast:'#.....#.....#.#...##..###',South:'..#....#..#.#.#.###...#..',SouthWest:'....#...#.#.#..##...###..',West:'..#...#...#####.#.....#..',NorthWest:'###..##...#.#.....#.....#'}; // 25 lights each, row by row
 function mbArrow(name){const p=MB_ARROWS[name]||MB_ARROWS.North;return (p+'.........................').slice(0,25);}
 // Which sensor block which slider control; and the slider definitions.
 const MB_SENSOR_OF={mb_light_level:'light',mb_temperature:'temp',mb_compass_heading:'compass',mb_sound_level:'sound',mb_magnetic_force:'magnetic',mb_acceleration:'tilt',mb_rotation:'tilt'};
@@ -6611,7 +6615,7 @@ function mbStmt(b,lvl){const I=mbPyInd(lvl),t=b.type,F=f=>String(Number(b.getFie
     case'mb_show_icon':return I+'display.show(Image.'+(MB_PY_ICON[b.getFieldValue('ICON')]||'HEART')+')';
     case'mb_show_arrow':return I+'display.show(Image.'+(MB_PY_ARROW[b.getFieldValue('DIR')]||'ARROW_N')+')';
     case'mb_show_leds':{const p=(b.getFieldValue('PATTERN')||'').padEnd(25,'0');let rows=[];for(let r=0;r<5;r++){let row='';for(let c=0;c<5;c++)row+=(p[r*5+c]==='1'?'9':'0');rows.push(row);}return I+'display.show(Image("'+rows.join(':')+'"))';}
-    case'mb_show_number':return I+'display.show('+F('N')+')';
+    case'mb_show_number':return I+'display.show('+mbExpr(b.getInputTargetBlock('NUM'))+')';
     case'mb_show_string':return I+'display.scroll(str('+mbExpr(b.getInputTargetBlock('TXT'))+'))';
     case'mb_clear':return I+'display.clear()';
     case'mb_plot':return I+'display.set_pixel('+F('X')+', '+F('Y')+', 9)';
@@ -7601,7 +7605,7 @@ function defineStageBlocks(){
  Blockly.Blocks['mb_on_button']={init:function(){this.appendDummyInput().appendField(' on button').appendField(new Blockly.FieldDropdown(MB_BTNS),'BTN').appendField('pressed');this.setNextStatement(true);this.setColour(MB_COL);}};
  Blockly.Blocks['mb_on_shake']={init:function(){this.appendDummyInput().appendField(' on shake');this.setNextStatement(true);this.setColour(MB_COL);}};
   Blockly.Blocks['mb_show_icon']={init:function(){this.appendDummyInput().appendField('show icon').appendField(new Blockly.FieldDropdown(MB_ICONLIST),'ICON');stmt(this);this.setColour(MB_COL);}};
-  Blockly.Blocks['mb_show_number']={init:function(){this.appendDummyInput().appendField('show number').appendField(new Blockly.FieldNumber(0),'N');stmt(this);this.setColour(MB_COL);}};
+  Blockly.Blocks['mb_show_number']={init:function(){this.appendValueInput('NUM').appendField('show number');stmt(this);this.setColour(MB_COL);}};
   Blockly.Blocks['mb_show_string']={init:function(){this.appendValueInput('TXT').appendField('show string');stmt(this);this.setColour(MB_COL);}};
   Blockly.Blocks['mb_clear']={init:function(){this.appendDummyInput().appendField('clear screen');stmt(this);this.setColour(MB_COL);}};
   Blockly.Blocks['mb_plot']={init:function(){this.appendDummyInput().appendField('plot x').appendField(new Blockly.FieldNumber(0,0,4),'X').appendField('y').appendField(new Blockly.FieldNumber(0,0,4),'Y');stmt(this);this.setColour(MB_COL);}};
@@ -7747,7 +7751,7 @@ function stageToolboxRaw(){const blk=t=>({kind:'block',type:t});
   {kind:'category',name:'Pen',colour:'160',contents:[blk('st_pen_clear'),blk('st_pen_stamp'),blk('st_pen_down'),blk('st_pen_up'),blk('st_pen_setcolor'),blk('st_pen_changesize'),blk('st_pen_setsize')]},
   {kind:'category',name:'Score',colour:'330',contents:[blk('st_change_score'),blk('st_set_score'),blk('st_score')]},
   {kind:'category',name:'micro:bit',colour:'#00A86B',contents:[
-    {kind:'category',name:'Basic',colour:'#00A86B',contents:[blk('mb_on_start'),blk('mb_show_icon'),blk('mb_show_arrow'),blk('mb_show_leds'),blk('mb_show_number'),{kind:'block',type:'mb_show_string',inputs:{TXT:{shadow:{type:'text',fields:{TEXT:'Hi!'}}}}},blk('mb_clear')]},
+    {kind:'category',name:'Basic',colour:'#00A86B',contents:[blk('mb_on_start'),blk('mb_show_icon'),blk('mb_show_arrow'),blk('mb_show_leds'),{kind:'block',type:'mb_show_number',inputs:{NUM:N(0)}},{kind:'block',type:'mb_show_string',inputs:{TXT:{shadow:{type:'text',fields:{TEXT:'Hi!'}}}}},blk('mb_clear')]},
     {kind:'category',name:'Input',colour:'#1aa3c4',contents:[blk('mb_on_button'),blk('mb_on_shake'),blk('mb_on_gesture'),blk('mb_on_logo'),blk('mb_button'),blk('mb_logo_pressed'),blk('mb_acceleration'),blk('mb_rotation'),blk('mb_light_level'),blk('mb_temperature'),blk('mb_compass_heading'),blk('mb_magnetic_force'),blk('mb_sound_level'),blk('mb_running_time')]},
     {kind:'category',name:'Music',colour:'#d6478c',contents:[blk('mb_play_tone'),blk('mb_ring_tone'),blk('mb_rest'),blk('mb_play_sound'),{kind:'block',type:'mb_melody'},blk('mb_play_melody'),blk('mb_start_melody'),blk('mb_stop_all_sounds'),blk('mb_set_volume'),blk('mb_set_tempo'),blk('mb_change_tempo'),blk('mb_tempo')]},
     {kind:'category',name:'LED',colour:'#00A86B',contents:[blk('mb_plot'),blk('mb_unplot'),blk('mb_toggle'),blk('mb_point'),blk('mb_plot_brightness'),{kind:'block',type:'mb_plot_bar_graph',inputs:{VALUE:N(2),MAX:N(5)}},blk('mb_set_brightness'),blk('mb_brightness')]},
@@ -8931,7 +8935,7 @@ function teacherGuideHTML(){return `<div class="tg-doc">
   <p>CodeJump is a browser-based game maker for primary children, part of <b>Primary Coding League CIC</b>. Pupils <b>build</b> a platform level, <b>design</b> their own artwork, <b>code</b> the rules with snap-together blocks, then <b>play</b> and share their game — all in one screen, nothing to install.</p>
   <h3>Ready-made lessons</h3>
   <p><b>A unit for every lab.</b> Each lab has a full unit of ready-made lessons that build on each other, in blocks of six (the sixth is a design project). Every lesson has a plan, slides, a starter and a Lesson card with a <b>Next lesson</b> button. <b>Platformer Lab — Sky Isles Explorers</b> (24 lessons, Years 1–6) · <b>Stage Lab — Lantern Street Theatre</b> (24, Years 1–6) · <b>Turtle Lab — Driftwood Bay Artists</b> (18, Years 3–6) · <b>Critter Lab — Critter Workshop</b> (18) · <b>3D World — Park Designers</b> (24) · <b>Build Lab — Robot Helper Academy</b> (18) · <b>Robot Lab — Robot Librarian</b> (18) · <b>AI Lab — Wildwood Spotters</b> (18) · <b>Train Lab — Brindlewick Railway</b> (18) · <b>Web Lab — Hollybrook Web Team</b> (18, Years 3–6: web pages, links, alt text and safe sources, then real HTML and CSS). Each runs from algorithms, sequence and loops (Years 3–4) through selection and debugging (Years 4–5) to variables, messages and functions (Years 5–6), with the Years 1–2 blocks using the picture-block editors. In the Critter and AI Labs the same order is taught through testing and data.</p>
-  <p><b>Teaching the Teach Computing or Oak National Academy units?</b> Six units follow the Key Stage 2 programming units lesson by lesson, with the same learning objectives in the same order and a ready-made starter for every lesson: <b>Year 3</b> Sequencing sounds, and Events and actions in programs · <b>Year 4</b> Repetition in shapes (Turtle Lab), and Repetition in games · <b>Year 5</b> Selection in quizzes · <b>Year 6</b> Variables in games. Find them under <b>Lessons → Teach Computing</b>. They are based on the Teach Computing Curriculum by the Raspberry Pi Foundation and STEM Learning, used under the Open Government Licence v3.0, rewritten for CodeJump with our own projects, and are not endorsed by them.</p>
+  <p><b>Teaching the Teach Computing or Oak National Academy units?</b> Twelve units follow the programming units for Years 1 to 6 lesson by lesson, with the same learning objectives in the same order and a ready-made starter for every lesson: <b>Year 1</b> Moving a robot, and Programming animations · <b>Year 2</b> Robot algorithms, and Programming quizzes · <b>Year 3</b> Sequencing sounds, and Events and actions in programs · <b>Year 4</b> Repetition in shapes (Turtle Lab), and Repetition in games · <b>Year 5</b> Selection in physical computing (Brick Lab), and Selection in quizzes · <b>Year 6</b> Variables in games, and Sensing movement (the on-screen micro:bit). Where Teach Computing uses a floor robot or a controller board, the CodeJump unit teaches the same objectives on screen, and the plans say how to use the real kit alongside if you have it. Find them under <b>Lessons → Teach Computing</b>. They are based on the Teach Computing Curriculum by the Raspberry Pi Foundation and STEM Learning, used under the Open Government Licence v3.0, rewritten for CodeJump with our own projects, and are not endorsed by them.</p>
   <p>Press <b>Ready-made lessons</b> on the home page (teacher section) or in the Teacher Hub. Each lesson is a complete, no-preparation computing lesson for ages 5–11: a plan with timings and what to say, curriculum links for your country (pick it with <b>Curriculum</b> at the top of the lessons: England, Scotland, Wales, Northern Ireland, Ireland, Cyprus, the United States, Australia or New Zealand; it also renames the age groups when pupils start a project), key words, support and stretch ideas, what to look for, and a <b>starter project</b>. Press <b>Present the slides</b> to show the pupil slides on the board (full screen; arrow keys, space or a clicker move on; <b>N</b> shows your notes under the slide; <b>Presenter view</b> opens a second window with your notes, the next slide and a timer, for a laptop plus a board; <b>Print / PDF</b> prints them or saves a PDF), <b>Open the starter</b> to show the project, <b>Give to my class</b> to send every pupil their own copy (they open it from Cloud → My games), or <b>Print lesson plan</b>. When a pupil opens the starter, a <b>Lesson</b> card in the corner takes them through the task step by step (it can read itself aloud, folds away, and remembers their step when they save). The first lessons (Get the cat to the star, Fix the dance, Make a level for a friend for KS1; Shapes with repeat, Catch the stars, Rock paper scissors on a micro:bit, Critter engineers, 3D obstacle course for KS2) are now part of these units.</p>
   <h3>The four modes</h3>
  <ul><li><b> Build</b> — place blocks on a 20×12 grid. Tools: Paint, Fill Row, Erase, Undo/Redo, Clear, and “This Page” to test a single page.</li><li><b>▶ Play</b> — test instantly (arrow keys + Space, or on-screen buttons on tablets).</li><li><b>&lt;/&gt; Code</b> — set the rules with blocks.</li><li><b> Design</b> — draw 16×16 pictures for the player, blocks, keys and background.</li></ul>
@@ -11320,7 +11324,7 @@ loop();
 // ═══════════════════════════════════════════════════════════════════════
 const CJ_VERSION='2026.12.10';
 const CJ_WHATSNEW=[
- "Teachers: six new units that follow the Teach Computing (and Oak National Academy) programming units lesson by lesson, from Year 3 Sequencing sounds to Year 6 Variables in games. Same objectives, same order, a ready-made starter for every lesson. Find them in Lessons, under Teach Computing.",
+ "Teachers: twelve new units that follow the Teach Computing (and Oak National Academy) programming units for Years 1 to 6 lesson by lesson, from Year 1 Moving a robot to Year 6 Sensing movement. Same objectives, same order, a ready-made starter for every lesson. Find them in Lessons, under Teach Computing.",
  "Stage Lab: new Music blocks. Play notes and drums for a number of beats, choose an instrument and set the tempo.",
  "Stage Lab: a new touching colour block, and when key pressed now works with every letter and number key.",
  "Stage Lab: if on edge, bounce now bounces properly off the side walls.",

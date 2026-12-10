@@ -234,6 +234,36 @@ children, by Primary Coding League in partnership with Primary Coding Clubs.
   constructor; sampling/wrap modes are numbers.
 - Lesson pictures (3D) and `home/world3d.jpg` regenerated; help/Teacher Guide credit Kenney. `make-starters.mjs` takes a comma list of ids.
 
+## Teach Computing units (10 Dec 2026, CJ_VERSION 2026.12.10, branch `claude/teach-computing-units`, NOT on main yet) — Charlie: "Lots of schools use the Teach Computing / Oak National Academy curriculum… could we recreate those [Scratch sample files] for Code Jump, so schools could make the switch?"
+- **What:** six units (36 lessons) that follow the Teach Computing Curriculum (TCC) Key Stage 2 programming units lesson by lesson: same
+  order, same objectives, one block of 6, a single year group. `tc3a` Sequencing sounds (Y3, Hilltop Band) · `tc3b` Events and actions in
+  programs (Y3, Skitter the beetle + Doodle the crayon) · `tc4a` Repetition in shapes (Y4, **Turtle Lab**) · `tc4b` Repetition in games
+  (Y4, night fairground) · `tc5b` Selection in quizzes (Y5, Quill's quiz club) · `tc6a` Variables in games (Y6, sports day). Oak's
+  computing units are a rewrite of the same TCC units, so these serve both. **Not done yet:** KS1 (Y1 B animations, Y2 B quizzes → KS1
+  Stage editor), Y6 B Sensing movement (micro:bit emulator), and the units with no Code Jump equivalent (Y1 A / Y2 A floor robots, Y5 A Crumble).
+- **Licence rules (keep to these):** TCC and Oak are Open Government Licence v3.0 → structure, lesson titles and objectives may be reused
+  WITH the credit (Raspberry Pi Foundation and STEM Learning + a link to the OGL; `LS_TC_CREDIT`). Their pupil projects are NOT covered
+  (scratch.mit.edu, Scratch artwork, some are remixes of third parties) → every starter is our own project, own characters, same
+  programming job; all plan/pupil text is our own; lesson text never names another product. Never say or imply endorsement.
+- **Data:** `lessons/units/tc??.js`; each lesson has `tc: {year, unit: 'Programming A|B: <title>', lesson, title: '<TCC lesson title>'}`.
+  Starters/answers/pictures `lessons/builds/tc??/unit.mjs` + wrappers `lessons/builds/tc??-N-word.mjs`; tests `tests/unit-tc??.test.mjs`
+  (529 checks: data, every starter opens with its card, every answer does its promise and the bare starter doesn't, projects vs criteria).
+  Built by 6 parallel agents from the public unit guides (lesson plans are behind a login, so activities follow the guides' summaries).
+- **Library:** chip **Teach Computing** (`_lsFilter='tc'`, only when such units exist) = the units in year order + intro + credit; unit
+  cards get a "Teach Computing Year N" tag; unit page and lesson page (`lessonTcHTML`, `.ls-tc`) and the printed plan say which TCC lesson
+  it follows, with the credit. Teacher Guide paragraph; lessons/units/README.md. Test: lessons.test.mjs (6 checks).
+- **New Stage blocks (for these units):** Music category — `st_play_note` (NOTE '48'–'84', 60 = Middle C; BEATS; waits), `st_play_drum`,
+  `st_rest`, `st_set_instrument` (per sprite `s.inst`, reset to piano at the flag), `st_set_tempo` (`stTempo`, 60 = 1 beat a second);
+  synthesized (`ST_INSTRUMENTS`, `ST_DRUMS`); everything played goes on `stNoteLog` (tests read it). Sensing `st_touching_color`
+  (`stTouchingColor`: draws the stage without the sprite and the sprite alone on two hidden canvases by swapping the global `ctx`, compares
+  pixels in the sprite's box, tolerance 30 a channel, scene cached per frame via `stFrameNo`). `st_when_key`/`st_key_pressed` take every
+  letter and digit (`stKeyOptions`, `ST_KEYMAP`). `st_edge_bounce` fixed: side walls use 360−dir (it used 540−dir for every wall, so sprites stuck).
+- **Stage gaps the agents hit (not fixed; each matters to teachers coming from Scratch):** say/think take typed text only (no "say
+  (join … score)"; most number slots are fields, not inputs) · KS2 sprites don't visibly rotate · no duplicate sprite / copy a whole script
+  to another sprite · a held key re-runs its script every frame (10 steps ≈ 600 px a second) and a very short tap can be missed · the pen
+  draws one line per frame · hidden sprites still get clicks · a starter always opens on the first sprite · no "change pen colour by" ·
+  the touching-colour picker is Blockly's 70 swatches (matching needs the same swatch) · Logo: a missing `end` gives a confusing message.
+
 ## Lesson units for every lab (21 Oct 2026; LIVE on main since 24 Oct 2026, CJ_VERSION 2026.10.24, WITHOUT the Print Lab and its Maple Street Makers unit — main's lessons.js drops UPrint and the two print lessons, offline/make-list.mjs has no 'print' dir) — Charlie: "proper units" for all the labs
 - Built by 8 parallel agents (a multi-agent workflow), one per lab, then merged and re-tested. 18 lessons per lab (3 blocks of 6: Years 3–4,
   4–5, 5–6), 24 for the Platformer and Stage Labs (+ a Years 1–2 block in their KS1 editors). Each lab's existing lessons were ADOPTED into

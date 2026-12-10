@@ -46,6 +46,21 @@ try {
     'a unit lists its lessons in order under its block headings');
   await page.click('#ls-units-back');
   await page.click('.ls-chip[data-f="all"]');
+  // Teach Computing: the units that follow its programming units, in year order, each lesson with its credit line
+  {
+    const tcUnits = [...new Set(LESSONS.filter(l => l.tc).map(l => l.unit.split(' · ')[0]))];
+    await page.click('.ls-chip[data-f="tc"]');
+    const cards = await page.$$eval('.ls-ucard', c => c.map(x => x.dataset.unit));
+    ok(tcUnits.length === 6 && cards.length === 6 && tcUnits.every(n => cards.includes(n)), 'Teach Computing lists its six units (' + cards.join(', ') + ')');
+    ok(cards[0] === 'Sequencing sounds' && cards[5] === 'Variables in games', 'in year order, Year 3 to Year 6');
+    ok(/Open Government Licence v3\.0/.test(await page.$eval('#ls-body', b => b.textContent)), 'with the Open Government Licence credit');
+    await page.click('.ls-ucard[data-unit="Selection in quizzes"]');
+    ok(await page.$$eval('.ls-card:not(.ls-ucard)', c => c.length) === 6 && /Year 5 · Programming B: Selection in quizzes/.test(await page.$eval('#ls-body', b => b.textContent)), 'a unit page shows its six lessons and the unit it follows');
+    await page.click('.ls-card[data-id="tc5b-3-question"]');
+    const t = await page.$eval('.ls-tc', b => b.textContent);
+    ok(/Year 5 · Programming B: Selection in quizzes · Lesson 3: Asking questions/.test(t) && /Raspberry Pi Foundation and STEM Learning/.test(t) && /Not endorsed/.test(t), 'a lesson says which Teach Computing lesson it follows, with the credit');
+    await page.click('#ls-back'); await page.click('.ls-chip[data-f="all"]');
+  }
   ok(await page.$$eval('.ls-card', c => c.length) === LESSONS.length, 'All lessons lists every lesson');
   await page.click('.ls-chip[data-f="ks1"]');
   ok(await page.$$eval('.ls-card', c => c.length) === LESSONS.filter(l => l.ks === 'ks1').length, 'the Key Stage 1 filter works');

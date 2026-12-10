@@ -308,6 +308,7 @@ body.a11y-reduce .hm-slide{transition:none;}
 .cj-country select{font:inherit;font-weight:600;padding:6px 8px;border-radius:8px;border:1px solid #ccc;background:#fff;color:#222;}
 .hm-tl .cj-country{margin-top:10px;color:#f4ead6;}
 .ls-src{font-size:.75rem;opacity:.75;margin:8px 0 0;}
+.ls-tc{margin-top:12px;border-left:4px solid #ae853e;}
 .ls-blockh{font:800 1.05rem var(--font);margin:18px 0 8px;color:#1b1b1f;}
 .ls-unit{display:block;font-size:.72rem;font-weight:800;color:#8a6a2c;text-transform:uppercase;letter-spacing:.04em;margin:0 0 2px;}
 .ls-src a{color:inherit;}
@@ -3797,6 +3798,11 @@ async function openLessons(){
 function closeLessons(){document.getElementById('lessons-modal').classList.add('hide');if(/^#lesson\//.test(location.hash))window.history.replaceState(null,'',location.pathname+location.search);}
 // a unit = every lesson whose unit starts with the same name, in file order; its blocks = 'Block N' groups
 const lsUnitName=l=>l.unit?l.unit.split(' · ')[0]:'';
+// Lessons that follow a Teach Computing Curriculum lesson carry tc = {year, unit ('Programming A: …'), lesson, title}. The curriculum is
+// published under the Open Government Licence v3.0, which asks for this credit wherever it is reused.
+const LS_TC_CREDIT='Based on the Teach Computing Curriculum by the Raspberry Pi Foundation and STEM Learning, used under the <a href="https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/" target="_blank" rel="noopener">Open Government Licence v3.0</a>. Rewritten for CodeJump with our own projects and artwork. Not endorsed by them.';
+const lsTcWhere=l=>'Year '+l.tc.year+' · '+l.tc.unit;
+function lessonTcHTML(l){return l.tc?`<div class="ls-note ls-tc"><h3>Follows Teach Computing</h3><p style="margin:0"><b>${lsEsc(lsTcWhere(l))}</b> · Lesson ${lsEsc(l.tc.lesson)}${l.tc.title?': '+lsEsc(l.tc.title):''}</p><p class="ls-src">${LS_TC_CREDIT}</p></div>`:'';}
 function lsUnits(){const m=new Map();for(const l of lessonsMod.LESSONS){const n=lsUnitName(l);if(!n)continue;if(!m.has(n))m.set(n,[]);m.get(n).push(l);}
   return[...m].map(([name,ls])=>({name,lessons:ls,type:ls[0].type,blocks:[...new Set(ls.map(l=>(/Block \d+/.exec(l.unit)||['Block 1'])[0]))].map(b=>({b,ls:ls.filter(l=>(/Block \d+/.exec(l.unit)||['Block 1'])[0]===b)}))}))
     .sort((a,b)=>LS_LAB_ORDER.indexOf(a.type)-LS_LAB_ORDER.indexOf(b.type));}
@@ -3813,16 +3819,17 @@ function lessonList(){
       <p>${lsEsc(l.summary)}</p></div></button>`;
   const units=lsUnits().filter(u=>_lsLab==='all'||u.type===_lsLab);
   const unitCard=u=>`<button class="ls-card ls-ucard" data-unit="${lsEsc(u.name)}"><img alt="" loading="lazy" src="${lessonsBase()}pics/${lsEsc(u.lessons[0].id)}.jpg"><div class="ls-cbody"><small class="ls-unit">${lsEsc(LS_TYPE[u.type]||u.type)}</small><h3>${lsEsc(u.name)}</h3>
-      <div class="ls-meta"><span class="ls-tag">${u.lessons.length} lessons</span><span class="ls-tag">${lsEsc(lsYearsSpan(u.lessons))}</span><span class="ls-tag">${u.blocks.length} blocks</span></div>
+      <div class="ls-meta">${u.lessons[0].tc?`<span class="ls-tag ks2">Teach Computing ${lsEsc('Year '+u.lessons[0].tc.year)}</span>`:''}<span class="ls-tag">${u.lessons.length} lessons</span><span class="ls-tag">${lsEsc(lsYearsSpan(u.lessons))}</span><span class="ls-tag">${u.blocks.length} blocks</span></div>
       <p>${lsEsc(u.lessons[0].summary)}</p></div></button>`;
   const unitPage=u=>`<p class="ls-intro"><button class="ls-chip" id="ls-units-back">All units</button> <b>${lsEsc(u.name)}</b> · ${lsEsc(LS_TYPE[u.type]||u.type)} · ${u.lessons.length} lessons, in order. Each block of six ends with a design project, and the Lesson card's <b>Next lesson</b> button follows this order.</p>
+    ${u.lessons[0].tc?`<p class="ls-intro">This unit follows the Teach Computing unit <b>${lsEsc(lsTcWhere(u.lessons[0]))}</b> lesson by lesson, with the same learning objectives, and a ready-made CodeJump starter for every lesson.</p><p class="ls-src" style="margin:-8px 0 14px">${LS_TC_CREDIT}</p>`:''}
     ${u.blocks.map(bk=>`<h3 class="ls-blockh">${lsEsc(bk.b)} · ${lsEsc(lsYearsSpan(bk.ls))}</h3><div class="ls-grid">${bk.ls.map(card).join('')}</div>`).join('')}`;
   // Progression: every lab against the year bands, so teachers can see how the lessons build on each other
   const map=()=>`<p class="ls-intro">Every lab has a unit of lessons that build on each other: ${lsEsc(cjYears('Years 3–4'))} algorithms, sequence and loops; ${lsEsc(cjYears('Years 4–5'))} selection and debugging; ${lsEsc(cjYears('Years 5–6'))} variables, messages and functions, with a ${lsEsc(cjYears('Years 1–2'))} block in the Platformer and Stage Labs. Tap a block to see its lessons.</p>
     <div class="ls-mapwrap"><table class="ls-map"><thead><tr><th>Lab</th>${LS_BANDS.map(b=>`<th>${lsEsc(cjYears(b[1]))}</th>`).join('')}</tr></thead><tbody>${LS_LAB_ORDER.filter(k=>_lsLab==='all'||k===_lsLab).map(k=>`<tr><th>${lsEsc(LS_TYPE[k])}</th>${LS_BANDS.map(b=>`<td>${(()=>{const inBand=lessonsMod.LESSONS.filter(l=>l.type===k&&lsBand(l)===b[0]);const out=[];for(const u of lsUnits().filter(u=>u.type===k))for(const bk of u.blocks){const ls=bk.ls.filter(l=>inBand.includes(l));if(ls.length)out.push(`<button class="ls-mapl" data-unit="${lsEsc(u.name)}"><b>${lsEsc(u.name)} · ${lsEsc(bk.b)}</b><span>${ls.map(l=>lsEsc(l.title)).join(' · ')}</span></button>`);}inBand.filter(l=>!l.unit).forEach(l=>out.push(`<button class="ls-mapl" data-id="${lsEsc(l.id)}"><b>${lsEsc(l.title)}</b><span>${lsEsc(l.objective.replace(/^We are learning (to |how |about )?/i,''))}</span></button>`));return out.join('')||'<span class="ls-none">–</span>';})()}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
   body.innerHTML=`<p class="ls-intro">Complete computing lessons with no preparation: a lesson plan with timings and what to say, curriculum links for your country, key words, support and stretch, and a starter project. When pupils open the starter, a <b>Lesson</b> card on their screen takes them through it step by step.</p>
-    <div class="ls-filter">${chip('units','Units')}${chip('all','All lessons')}${LS_BANDS.map(b=>chip(b[0],lsEsc(cjYears(b[1])))).join('')}${chip('map','Progression')}${labs}<span class="ls-grow"></span>${cjCountrySelect('ls-country')}</div>
-    ${_lsFilter==='map'?map():_lsFilter==='units'?(_lsUnit&&units.find(u=>u.name===_lsUnit)?unitPage(units.find(u=>u.name===_lsUnit)):`<div class="ls-grid">${units.map(unitCard).join('')}</div>`):`<div class="ls-grid">${L.map(l=>`<button class="ls-card" data-id="${lsEsc(l.id)}"><img alt="" loading="lazy" src="${lessonsBase()}pics/${lsEsc(l.id)}.jpg"><div class="ls-cbody">${l.unit?`<small class="ls-unit">${lsEsc(l.unit)}</small>`:''}<h3>${lsEsc(l.title)}</h3>
+    <div class="ls-filter">${chip('units','Units')}${lsUnits().some(u=>u.lessons[0].tc)?chip('tc','Teach Computing'):''}${chip('all','All lessons')}${LS_BANDS.map(b=>chip(b[0],lsEsc(cjYears(b[1])))).join('')}${chip('map','Progression')}${labs}<span class="ls-grow"></span>${cjCountrySelect('ls-country')}</div>
+    ${_lsFilter==='map'?map():_lsFilter==='tc'?`<p class="ls-intro"><b>Already teaching the Teach Computing or Oak National Academy programming units?</b> These units follow them lesson by lesson, with the same learning objectives in the same order, so you can keep your planning and teach it in CodeJump. Every lesson has a ready-made starter project, a lesson plan and slides.</p><div class="ls-grid">${units.filter(u=>u.lessons[0].tc).sort((a,b)=>a.lessons[0].tc.year-b.lessons[0].tc.year||String(a.lessons[0].tc.unit).localeCompare(b.lessons[0].tc.unit)).map(unitCard).join('')}</div><p class="ls-src">${LS_TC_CREDIT}</p>`:_lsFilter==='units'?(_lsUnit&&units.find(u=>u.name===_lsUnit)?unitPage(units.find(u=>u.name===_lsUnit)):`<div class="ls-grid">${units.map(unitCard).join('')}</div>`):`<div class="ls-grid">${L.map(l=>`<button class="ls-card" data-id="${lsEsc(l.id)}"><img alt="" loading="lazy" src="${lessonsBase()}pics/${lsEsc(l.id)}.jpg"><div class="ls-cbody">${l.unit?`<small class="ls-unit">${lsEsc(l.unit)}</small>`:''}<h3>${lsEsc(l.title)}</h3>
       <div class="ls-meta"><span class="ls-tag ${l.ks}">${lsEsc(cjYears(l.years))}</span><span class="ls-tag">${l.minutes} min</span><span class="ls-tag">${lsEsc(l.tool)}</span></div>
       <p>${lsEsc(l.summary)}</p></div></button>`).join('')}</div>`}`;
   body.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{_lsFilter=b.dataset.f;_lsUnit=null;lessonList();});
@@ -3857,6 +3864,7 @@ function lessonShow(id){
     <div id="ls-give-box"></div>
     <p class="ls-obj">${lsEsc(l.objective)}</p>
     ${lessonPathHTML(l)}
+    ${lessonTcHTML(l)}
     <div class="ls-two" style="margin-top:12px"><div class="ls-note"><h3>Pupils can say</h3>${li(l.success)}</div><div class="ls-note"><h3>${lsEsc(cur.heading)}</h3>${lessonLinksHTML(cur)}</div></div>
     <div class="ls-sec"><h3>Key words</h3><div class="ls-words">${l.words.map(w=>'<b>'+lsEsc(w[0])+'</b><span>'+lsEsc(w[1])+'</span>').join('')}</div></div>
     <div class="ls-sec"><h3>You’ll need</h3>${li(l.need)}</div>
@@ -3908,6 +3916,7 @@ function lessonPrint(id){
     <h2>Lesson plan</h2>${l.plan.map(p=>'<p><b>'+p.min+' min · '+lsEsc(p.title)+'</b></p>'+p.html).join('')}
     <h2>Pupil steps (shown on screen)</h2><ol>${l.steps.map(s=>'<li><b>'+lsEsc(s.t)+':</b> '+lsEsc(s.d)+'</li>').join('')}</ol>
     <h2>Support</h2><p>${lsEsc(l.support)}</p><h2>Stretch</h2><p>${lsEsc(l.stretch)}</p><h2>Assessment</h2>${li(l.assess)}
+    ${l.tc?`<p style="margin-top:14px"><b>Follows Teach Computing:</b> ${lsEsc(lsTcWhere(l))} · Lesson ${lsEsc(l.tc.lesson)}${l.tc.title?': '+lsEsc(l.tc.title):''}<br><small>${LS_TC_CREDIT}</small></p>`:''}
     <p style="margin-top:14px">codejump.co.uk · Lessons → ${lsEsc(l.title)}</p></div>`);
 }
 // ---- lesson slides: a presenter for the board (#ls-present) + an optional Presenter view window for the teacher
@@ -5904,7 +5913,7 @@ function* stRunOne(b,s,depth){if(depth>60)return;const t=b.type;const num=f=>{co
     case'st_goto_layer':{const zs=stageState.sprites.map(x=>x._z||0);s._z=(b.getFieldValue('LAYER')==='front')?Math.max(0,...zs)+1:Math.min(0,...zs)-1;break;}
     case'st_go_layers':{const n=num('N');s._z=(s._z||0)+(b.getFieldValue('DIR')==='forward'?n:-n);break;}
     case'st_set_drag':s.draggable=(b.getFieldValue('MODE')==='on');break;
-    case'st_edge_bounce':{let bounced=false;if(s.x<18){s.x=18;bounced=true;}else if(s.x>CW-18){s.x=CW-18;bounced=true;}if(s.y<18){s.y=18;bounced=true;}else if(s.y>CH-18){s.y=CH-18;bounced=true;}if(bounced)s.dir=(540-s.dir)%360;break;}
+    case'st_edge_bounce':{let bx=false,by=false;if(s.x<18){s.x=18;bx=true;}else if(s.x>CW-18){s.x=CW-18;bx=true;}if(s.y<18){s.y=18;by=true;}else if(s.y>CH-18){s.y=CH-18;by=true;}if(bx)s.dir=(360-s.dir)%360;if(by)s.dir=(540-s.dir)%360;break;}
     case'st_say':{s.say=String(b.getFieldValue('TXT')||'');s.sayT=99999;s.thinking=false;break;}
     case'st_say_secs':{s.say=String(b.getFieldValue('TXT')||'');s.thinking=false;let f=Math.round(num('SECS')*60);s.sayT=99999;while(f-->0&&stagePlaying)yield 0;s.say='';s.sayT=0;break;}
     case'st_think':{s.say=String(b.getFieldValue('TXT')||'');s.sayT=99999;s.thinking=true;break;}
@@ -8680,9 +8689,10 @@ const STAGE_HELP=[
  <li><b> Motion</b> — move, turn, glide, point, go to x/y, bounce on the edge.</li>
  <li><b> Looks</b> — say/think, costumes, backdrops, size, show/hide, effects, layers.</li>
  <li><b> Sound</b> — play sounds and set the volume.</li>
+ <li><b> Music</b> — play notes and drums for a number of beats, choose an instrument, set the tempo.</li>
  <li><b> Events</b> — when the green flag/key/sprite is clicked, and broadcast &amp; receive messages.</li>
  <li><b> Control</b> — wait, repeat, forever, if/else, and clones.</li>
- <li><b> Sensing</b> — touching, key pressed, ask &amp; answer, mouse, timer, distance.</li>
+ <li><b> Sensing</b> — touching a sprite or a colour, key pressed (arrows, space, any letter or number), ask &amp; answer, mouse, timer, distance.</li>
  <li><b> Operators</b> — maths, comparisons, and/or, and text.</li>
  <li><b> Variables</b> &amp; <b> Lists</b> — remember numbers, words and collections.</li>
  <li><b> Pen</b> — draw on the stage; <b> Score</b> — keep score.</li>
@@ -8888,6 +8898,7 @@ function teacherGuideHTML(){return `<div class="tg-doc">
   <p>CodeJump is a browser-based game maker for primary children, part of <b>Primary Coding League CIC</b>. Pupils <b>build</b> a platform level, <b>design</b> their own artwork, <b>code</b> the rules with snap-together blocks, then <b>play</b> and share their game — all in one screen, nothing to install.</p>
   <h3>Ready-made lessons</h3>
   <p><b>A unit for every lab.</b> Each lab has a full unit of ready-made lessons that build on each other, in blocks of six (the sixth is a design project). Every lesson has a plan, slides, a starter and a Lesson card with a <b>Next lesson</b> button. <b>Platformer Lab — Sky Isles Explorers</b> (24 lessons, Years 1–6) · <b>Stage Lab — Lantern Street Theatre</b> (24, Years 1–6) · <b>Turtle Lab — Driftwood Bay Artists</b> (18, Years 3–6) · <b>Critter Lab — Critter Workshop</b> (18) · <b>3D World — Park Designers</b> (24) · <b>Build Lab — Robot Helper Academy</b> (18) · <b>Robot Lab — Robot Librarian</b> (18) · <b>AI Lab — Wildwood Spotters</b> (18) · <b>Train Lab — Brindlewick Railway</b> (18) · <b>Web Lab — Hollybrook Web Team</b> (18, Years 3–6: web pages, links, alt text and safe sources, then real HTML and CSS). Each runs from algorithms, sequence and loops (Years 3–4) through selection and debugging (Years 4–5) to variables, messages and functions (Years 5–6), with the Years 1–2 blocks using the picture-block editors. In the Critter and AI Labs the same order is taught through testing and data.</p>
+  <p><b>Teaching the Teach Computing or Oak National Academy units?</b> Six units follow the Key Stage 2 programming units lesson by lesson, with the same learning objectives in the same order and a ready-made starter for every lesson: <b>Year 3</b> Sequencing sounds, and Events and actions in programs · <b>Year 4</b> Repetition in shapes (Turtle Lab), and Repetition in games · <b>Year 5</b> Selection in quizzes · <b>Year 6</b> Variables in games. Find them under <b>Lessons → Teach Computing</b>. They are based on the Teach Computing Curriculum by the Raspberry Pi Foundation and STEM Learning, used under the Open Government Licence v3.0, rewritten for CodeJump with our own projects, and are not endorsed by them.</p>
   <p>Press <b>Ready-made lessons</b> on the home page (teacher section) or in the Teacher Hub. Each lesson is a complete, no-preparation computing lesson for ages 5–11: a plan with timings and what to say, curriculum links for your country (pick it with <b>Curriculum</b> at the top of the lessons: England, Scotland, Wales, Northern Ireland, Ireland, Cyprus, the United States, Australia or New Zealand; it also renames the age groups when pupils start a project), key words, support and stretch ideas, what to look for, and a <b>starter project</b>. Press <b>Present the slides</b> to show the pupil slides on the board (full screen; arrow keys, space or a clicker move on; <b>N</b> shows your notes under the slide; <b>Presenter view</b> opens a second window with your notes, the next slide and a timer, for a laptop plus a board; <b>Print / PDF</b> prints them or saves a PDF), <b>Open the starter</b> to show the project, <b>Give to my class</b> to send every pupil their own copy (they open it from Cloud → My games), or <b>Print lesson plan</b>. When a pupil opens the starter, a <b>Lesson</b> card in the corner takes them through the task step by step (it can read itself aloud, folds away, and remembers their step when they save). The first lessons (Get the cat to the star, Fix the dance, Make a level for a friend for KS1; Shapes with repeat, Catch the stars, Rock paper scissors on a micro:bit, Critter engineers, 3D obstacle course for KS2) are now part of these units.</p>
   <h3>The four modes</h3>
  <ul><li><b> Build</b> — place blocks on a 20×12 grid. Tools: Paint, Fill Row, Erase, Undo/Redo, Clear, and “This Page” to test a single page.</li><li><b>▶ Play</b> — test instantly (arrow keys + Space, or on-screen buttons on tablets).</li><li><b>&lt;/&gt; Code</b> — set the rules with blocks.</li><li><b> Design</b> — draw 16×16 pictures for the player, blocks, keys and background.</li></ul>
@@ -11274,8 +11285,12 @@ loop();
 // ═══════════════════════════════════════════════════════════════════════
 // WHAT'S NEW — shown once per update (tracked in localStorage)
 // ═══════════════════════════════════════════════════════════════════════
-const CJ_VERSION='2026.12.01';
+const CJ_VERSION='2026.12.10';
 const CJ_WHATSNEW=[
+ "Teachers: six new units that follow the Teach Computing (and Oak National Academy) programming units lesson by lesson, from Year 3 Sequencing sounds to Year 6 Variables in games. Same objectives, same order, a ready-made starter for every lesson. Find them in Lessons, under Teach Computing.",
+ "Stage Lab: new Music blocks. Play notes and drums for a number of beats, choose an instrument and set the tempo.",
+ "Stage Lab: a new touching colour block, and when key pressed now works with every letter and number key.",
+ "Stage Lab: if on edge, bounce now bounces properly off the side walls.",
  "3D World: show as many variables on the screen as you like (score, lives, high score) plus the timer. Drag them anywhere, and tap one to make it big. Variables now keep their value between runs, so a high score lasts.",
  "3D World: a new Full screen button, to play your finished game (or show it to the class) on the whole screen.",
  "Offline: CodeJump now works without Wi-Fi on a Mac too. Click Use offline at the top of the home page and follow the steps.",

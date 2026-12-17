@@ -1534,6 +1534,12 @@ body.a11y-reduce *{animation:none!important;transition:none!important;scroll-beh
 .cloud-pinrow{font-family:var(--font);font-size:13px;color:#cfd6df;display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid rgba(255,255,255,.07);}
 .cloud-pinrow b{color:var(--gold);letter-spacing:2px;}
 .cloud-note{font-size:12px;color:#9aa4b2;text-align:center;margin-top:10px;}
+#cloud-body div.cloud-note{font-size:13px;text-align:left;background:rgba(255,255,255,.06);border-radius:10px;padding:10px 12px;margin:10px 0;color:#cfd6df;line-height:1.45;}
+#cloud-body div.cloud-note.ok{background:rgba(16,185,129,.14);color:#bff0d9;}#cloud-body div.cloud-note.bad{background:rgba(239,68,68,.14);color:#ffc9c9;}
+#cloud-body .cloud-note a,.cloud-small a{color:var(--gold);}
+.cloud-link{display:block;margin:10px auto 0;background:none;border:0;color:var(--gold);font:700 13px var(--font);text-decoration:underline;cursor:pointer;min-height:36px;}
+.cloud-small{font-size:12px;color:#9aa4b2;margin-top:14px;line-height:1.45;}
+body.is-touch .cloud-link{min-height:44px;}
 /* Commands reference */
 #cmd-modal{position:fixed;inset:0;z-index:1585;background:rgba(0,0,0,.9);display:flex;align-items:center;justify-content:center;padding:20px;}
 #cmd-modal.hide{display:none;}
@@ -8781,7 +8787,7 @@ const POLICIES={
   <h3>What we use, and why</h3>
   <ul>
    <li><b>On your device only:</b> your projects auto-save in your browser so you can carry on later. This stays on the device and is not sent anywhere unless you choose to save online or share.</li>
-   <li><b>If cloud saving is switched on and you sign in:</b> an account made of a <b>display name</b>, a <b>password</b>, your <b>name</b> and a <b>role</b> (pupil or teacher); the <b>projects</b> you choose to save; and any <b>classes</b> you join. This lets your work follow you between devices and lets teachers see work handed in to their class.</li>
+   <li><b>If cloud saving is switched on and you sign in:</b> an account made of a <b>display name</b>, a <b>password</b>, your <b>name</b> and a <b>role</b> (pupil or teacher); the <b>projects</b> you choose to save; and any <b>classes</b> you join. <b>Teachers</b> may also add an <b>email address</b>, used only to send a link if they forget their password (pupils are never asked for one; the email service, Resend, only sends that message). This lets your work follow you between devices and lets teachers see work handed in to their class.</li>
    <li><b>Microphone (optional):</b> only if you allow it in your browser, and only to read the micro:bit “sound level” and to let you <b>record your own sounds</b>. A recording is saved into your project if you keep it; audio is not streamed or sent anywhere else. There is <b>no camera/video</b> use.</li>
    <li><b>Read-aloud:</b> the “read aloud” feature uses your browser’s built-in speech and sends nothing to us.</li>
    <li>We do <b>not</b> show adverts and do <b>not</b> use third-party tracking or analytics.</li>
@@ -8804,7 +8810,7 @@ const POLICIES={
   <h3>No contact with strangers</h3><ul><li>There is <b>no open chat</b> and no way to message unknown people.</li><li><b>Live collaboration</b> is invite-only: a pupil invites <b>classmates by display name</b> from the school’s own accounts (up to 6 people), and you can see who is in the room.</li></ul>
  <h3>Sharing</h3><p>Sharing only happens when a child <b>chooses</b> to make a link. Please guide children not to put personal information in projects and not to post links publicly.</p>
   <h3>Microphone &amp; camera</h3><p>The microphone is used <b>only with the browser’s permission</b>, for the micro:bit sound level and recording your own sounds. There is <b>no camera or video</b>. Encourage children not to record names or personal details.</p>
-  <h3>Names &amp; accounts</h3><p>We recommend display names that are not a child’s full real name. Teachers manage class accounts and can reset passwords and remove pupils.</p>
+  <h3>Names &amp; accounts</h3><p>We recommend display names that are not a child’s full real name. Teachers manage class accounts and can give pupils they added a new password (My classes, the class, <b>New password</b>) and remove pupils. Anyone who forgets a password can press <b>Forgotten your password?</b> when signing in.</p>
   <h3>Content</h3><p>Children can draw pictures and type words (for example in “say” blocks). This content is <b>not automatically moderated</b>, so adult supervision is advised.</p>
   <h3>Reporting a concern</h3><p>Tell a teacher or trusted adult straight away. Schools should follow their own safeguarding procedures; you can also contact <a href="mailto:${POLICY_CONTACT}">${POLICY_CONTACT}</a>.</p>`}
 };
@@ -9658,7 +9664,7 @@ function updateAccountChips(){
 }
 function cloudSignOut(){cloudToken=null;cloudMe=null;try{localStorage.removeItem('bap_cloud_token');}catch(e){}cloudProjectId=null;cloudProjectClass=null;updateAccountChips();}
 async function cloudRefresh(){if(!cloudToken)return;try{cloudMe=await cloudApi('/me',{token:cloudToken});}catch(e){cloudSignOut();}updateAccountChips();}
-function cloudSetSession(r){cloudToken=r.token;cloudMe={uid:r.uid,displayName:r.displayName,realName:r.realName,role:r.role,classes:r.classes||[],projects:r.projects||[]};try{localStorage.setItem('bap_cloud_token',cloudToken);}catch(e){}updateAccountChips();}
+function cloudSetSession(r){cloudToken=r.token;cloudMe={uid:r.uid,displayName:r.displayName,realName:r.realName,role:r.role,email:r.email||'',classes:r.classes||[],projects:r.projects||[]};try{localStorage.setItem('bap_cloud_token',cloudToken);}catch(e){}updateAccountChips();}
 function openCloud(){if(!cloudOn())return;document.getElementById('cloud-modal').classList.remove('hide');if(isSignedIn())cloudMyHome();else cloudAuthHome();}
 // ---- AUTH ----
 function cloudAuthHome(){_cb().innerHTML=`<h2> Cloud</h2><p style="text-align:center">Sign in to save your games and open them on any device.</p>
@@ -9668,18 +9674,20 @@ function cloudAuthHome(){_cb().innerHTML=`<h2> Cloud</h2><p style="text-align:ce
 function cloudLoginView(){_cb().innerHTML=`<button class="cloud-back" id="c-bk"> Back</button><h2> Sign in</h2>
   <p>Display name:</p><input class="cloud-input" id="li-u" autocapitalize="off" autocomplete="username" style="text-transform:lowercase">
   <p>Password:</p><input class="cloud-input" id="li-p" type="password" autocomplete="current-password">
- <button class="cloud-btn gold" id="li-go">Sign in </button>`;
-  document.getElementById('c-bk').onclick=cloudAuthHome;
+ <button class="cloud-btn gold" id="li-go">Sign in </button>
+  <button class="cloud-link" id="li-forgot" type="button">Forgotten your password?</button>`;
+  document.getElementById('c-bk').onclick=cloudAuthHome;document.getElementById('li-forgot').onclick=cloudForgotView;
   document.getElementById('li-go').onclick=async()=>{const u=document.getElementById('li-u').value.trim();const pw=document.getElementById('li-p').value;if(!u||!pw){toast('Type your display name and password','#ef4444');return;}try{const r=await cloudApi('/login',{displayName:u,password:pw});cloudSetSession(r);cloudMyHome();}catch(e){cloudError(e);}};}
 function cloudSignupView(){_cb().innerHTML=`<button class="cloud-back" id="c-bk"> Back</button><h2> Create an account</h2>
  <p>I am a:</p><div class="ch-types" id="su-role"><button class="ch-type sel" data-r="student"> Student</button><button class="ch-type" data-r="teacher">‍ Teacher</button></div>
   <p style="margin-top:12px">Your name:</p><input class="cloud-input" id="su-real" placeholder="e.g. Alex" maxlength="40">
   <p>Choose a display name <small>(must be free)</small>:</p><input class="cloud-input" id="su-u" placeholder="e.g. alex-oak" autocapitalize="off" style="text-transform:lowercase">
   <p>Choose a password:</p><input class="cloud-input" id="su-p" type="password">
+  <div id="su-mail" style="display:none"><p>Your school email <small>(optional: lets you reset a forgotten password)</small>:</p><input class="cloud-input" id="su-e" type="email" autocomplete="email" placeholder="you@school.sch.uk"></div>
  <button class="cloud-btn gold" id="su-go">Create account </button>`;
   let role='student';document.getElementById('c-bk').onclick=cloudAuthHome;
-  _cb().querySelectorAll('#su-role .ch-type').forEach(b=>b.onclick=()=>{role=b.dataset.r;_cb().querySelectorAll('#su-role .ch-type').forEach(x=>x.classList.toggle('sel',x===b));});
- document.getElementById('su-go').onclick=async()=>{const realName=document.getElementById('su-real').value.trim();const u=document.getElementById('su-u').value.trim();const pw=document.getElementById('su-p').value;if(!realName||!u||pw.length<4){toast('Add your name, a display name, and a 4+ character password','#ef4444');return;}try{const r=await cloudApi('/signup',{displayName:u,password:pw,realName,role});cloudSetSession(r);toast('Welcome, '+cesc(r.realName)+'! ','#10b981');cloudMyHome();}catch(e){cloudError(e);}};}
+  _cb().querySelectorAll('#su-role .ch-type').forEach(b=>b.onclick=()=>{role=b.dataset.r;_cb().querySelectorAll('#su-role .ch-type').forEach(x=>x.classList.toggle('sel',x===b));document.getElementById('su-mail').style.display=role==='teacher'?'':'none';});
+ document.getElementById('su-go').onclick=async()=>{const realName=document.getElementById('su-real').value.trim();const u=document.getElementById('su-u').value.trim();const pw=document.getElementById('su-p').value;if(!realName||!u||pw.length<4){toast('Add your name, a display name, and a 4+ character password','#ef4444');return;}try{const em=role==='teacher'?document.getElementById('su-e').value.trim():'';const r=await cloudApi('/signup',Object.assign({displayName:u,password:pw,realName,role},em?{email:em}:{}));cloudSetSession(r);toast('Welcome, '+cesc(r.realName)+'! ','#10b981');cloudMyHome();}catch(e){cloudError(e);}};}
 // ---- SIGNED-IN HOME ----
 function cloudMyHome(){let h=`<button id="c-out" class="cloud-back" style="float:right">Sign out</button><h2> Hi ${cesc(cloudMe.realName||cloudMe.displayName)}!</h2><p style="text-align:center">Signed in as <b>${cesc(cloudMe.displayName)}</b>${isTeacher()?' · teacher':''}</p>
  <button class="cloud-btn gold" id="c-save"> Save this game</button>
@@ -9734,6 +9742,7 @@ async function cloudDoSave(classCode){try{commitLevel();
 function cloudSettings(){_cb().innerHTML=`<button class="cloud-back" id="c-bk"> Back</button><h2> Settings</h2>
   <p>Your name:</p><input class="cloud-input" id="se-real" value="${cesc(cloudMe.realName||'')}" maxlength="40">
   <p>Your display name:</p><input class="cloud-input" id="se-disp" value="${cesc(cloudMe.displayName||'')}" autocapitalize="off" style="text-transform:lowercase">
+  ${isTeacher()?`<p>Your email <small>(only used to reset a forgotten password)</small>:</p><input class="cloud-input" id="se-email" type="email" autocomplete="email" value="${cesc(cloudMe.email||'')}" placeholder="you@school.sch.uk">`:''}
   <button class="cloud-btn" id="se-save">Save changes</button>
  <button class="cloud-btn" id="se-pw"> Change my password</button>
   <h3>My classes</h3><div id="se-classes"></div>
@@ -9741,10 +9750,41 @@ function cloudSettings(){_cb().innerHTML=`<button class="cloud-back" id="c-bk"> 
   <button class="cloud-btn" id="se-out" style="margin-top:16px">Sign out</button>`;
   document.getElementById('c-bk').onclick=cloudMyHome;
   cloudRenderSettingsClasses();
-  document.getElementById('se-save').onclick=async()=>{const realName=document.getElementById('se-real').value.trim();const displayName=document.getElementById('se-disp').value.trim();try{const r=await cloudApi('/account',{token:cloudToken,realName,displayName});cloudMe.realName=r.realName;cloudMe.displayName=r.displayName;cloudMe.classes=r.classes;toast('Saved!','#10b981');cloudSettings();}catch(e){cloudError(e);}};
+  document.getElementById('se-save').onclick=async()=>{const realName=document.getElementById('se-real').value.trim();const displayName=document.getElementById('se-disp').value.trim();const emEl=document.getElementById('se-email');try{const r=await cloudApi('/account',Object.assign({token:cloudToken,realName,displayName},emEl?{email:emEl.value.trim()}:{}));cloudMe.realName=r.realName;cloudMe.displayName=r.displayName;cloudMe.classes=r.classes;if(typeof r.email==='string')cloudMe.email=r.email;toast('Saved!','#10b981');cloudSettings();}catch(e){cloudError(e);}};
  document.getElementById('se-join').onclick=async()=>{const code=document.getElementById('se-code').value.trim().toUpperCase();if(!code){toast('Type a class code','#ef4444');return;}try{const r=await cloudApi('/class/join',{token:cloudToken,code});await cloudRefresh();toast('Joined '+cesc(r.name)+'! ','#10b981');cloudSettings();}catch(e){cloudError(e);}};
   document.getElementById('se-pw').onclick=cloudChangePassword;
   document.getElementById('se-out').onclick=()=>{cloudSignOut();cloudAuthHome();};}
+// ---- FORGOTTEN PASSWORD (cloud v20) ----
+// Pupils ask their teacher (My classes → the class → Reset password, for pupils the teacher added) or us. Teachers who
+// added an email get a one-hour link (?reset=<token>, opened by cloudResetView). Anyone else: Primary Coding League's admin page.
+const SUPPORT_CONTACT=POLICY_CONTACT;
+function cloudForgotView(){_cb().innerHTML=`<button class="cloud-back" id="c-bk"> Back</button><h2> Forgotten your password?</h2>
+  <div class="cloud-note"><b>Pupils:</b> ask your teacher. They can give you a new password from <b>My classes</b>.</div>
+  <p><b>Teachers:</b> type your display name or school email, and we'll email you a link to choose a new password.</p>
+  <input class="cloud-input" id="fg-n" autocapitalize="off" autocomplete="username" placeholder="Display name or email">
+  <button class="cloud-btn gold" id="fg-go">Send me a link</button>
+  <div id="fg-out"></div>
+  <p class="cloud-small">Still stuck, or no email on your account? Email <a href="mailto:${SUPPORT_CONTACT}?subject=CodeJump%20password">${SUPPORT_CONTACT}</a> with your display name and school, and we'll give you a new password.</p>`;
+  document.getElementById('c-bk').onclick=cloudLoginView;
+  const go=async()=>{const name=document.getElementById('fg-n').value.trim();if(!name){toast('Type your display name or email','#ef4444');return;}
+    const out=document.getElementById('fg-out');
+    try{const r=await cloudApi('/forgot',{name});
+      out.innerHTML=r.email?'<div class="cloud-note ok">If that account has an email address, a link is on its way. Check your inbox (and junk folder). It works for one hour.</div>'
+        :'<div class="cloud-note">Email links aren’t switched on yet, so please email us at the address below.</div>';}
+    catch(e){out.innerHTML='<div class="cloud-note bad">'+cesc(e.message||'Something went wrong')+'</div>';}};
+  document.getElementById('fg-go').onclick=go;document.getElementById('fg-n').onkeydown=e=>{if(e.key==='Enter')go();};}
+function cloudResetView(token){if(!cloudOn())return;document.getElementById('cloud-modal').classList.remove('hide');
+  _cb().innerHTML=`<h2> Choose a new password</h2>
+  <p>New password:</p><input class="cloud-input" id="rs-1" type="password" autocomplete="new-password">
+  <p>Type it again:</p><input class="cloud-input" id="rs-2" type="password" autocomplete="new-password">
+  <button class="cloud-btn gold" id="rs-go">Save my new password</button>`;
+  document.getElementById('rs-go').onclick=async()=>{const a=document.getElementById('rs-1').value,b=document.getElementById('rs-2').value;
+    if(a.length<4){toast('Your password needs at least 4 characters','#ef4444');return;}if(a!==b){toast('The two passwords are different','#ef4444');return;}
+    try{const r=await cloudApi('/reset',{token,password:a});cloudSetSession(r);toast('New password saved. You’re signed in.','#10b981');cloudMyHome();}
+    catch(e){_cb().innerHTML=`<h2> That link didn’t work</h2><p style="text-align:center">${cesc(e.message||'')}</p><button class="cloud-btn gold" id="rs-again">Ask for a new link</button>`;document.getElementById('rs-again').onclick=cloudForgotView;}};}
+(function cjResetLink(){const t=new URLSearchParams(location.search).get('reset');if(!t)return;
+  try{const u=new URL(location.href);u.searchParams.delete('reset');window.history.replaceState(null,'',u.pathname+u.search+u.hash);}catch(e){}
+  if(/^[0-9a-f]{48}$/.test(t))setTimeout(()=>cloudResetView(t),600);})();
 function cloudChangePassword(){_cb().innerHTML=`<button class="cloud-back" id="c-bk"> Back</button><h2> Change password</h2>
   <p>Current password:</p><input class="cloud-input" id="pw-old" type="password">
   <p>New password:</p><input class="cloud-input" id="pw-new" type="password">
@@ -9902,9 +9942,15 @@ async function cloudTeacherRoster(code){try{const data=await cloudApi('/class/ro
  <div class="cloud-row" style="gap:8px"><button class="cloud-btn" id="cr-bulk" style="margin:0;flex:1"> Add pupils</button><button class="cloud-btn" id="cr-cards" style="margin:0;flex:1"> Login cards</button></div>
  <div class="cloud-row" style="gap:8px"><button class="cloud-btn" id="cr-rename" style="margin:0;flex:1"> Rename</button><button class="cloud-btn" id="cr-del" style="margin:0;flex:1"> Delete class</button></div>`;
   if(!(data.pupils||[]).length)h+='<p style="text-align:center;margin-top:10px">No pupils have joined yet — share the class code!</p>';
- (data.pupils||[]).forEach(pu=>{const done=(pu.projects||[]).filter(p=>p.handedIn||!p.fromTeacher).length;const waiting=(pu.projects||[]).filter(p=>p.fromTeacher&&!p.handedIn).length;const sub=done+' handed in'+(waiting?(' · '+waiting+' not started'):'');h+=`<div class="cloud-list-item"><div class="ci-main" data-uid="${cesc(pu.uid)}"><b>${cesc(pu.realName||pu.displayName)}</b><small>@${cesc(pu.displayName)} · ${sub}</small></div><button data-remove="${cesc(pu.uid)}" title="Remove from class"></button></div>`;});
+ (data.pupils||[]).forEach(pu=>{const done=(pu.projects||[]).filter(p=>p.handedIn||!p.fromTeacher).length;const waiting=(pu.projects||[]).filter(p=>p.fromTeacher&&!p.handedIn).length;const sub=done+' handed in'+(waiting?(' · '+waiting+' not started'):'');h+=`<div class="cloud-list-item"><div class="ci-main" data-uid="${cesc(pu.uid)}"><b>${cesc(pu.realName||pu.displayName)}</b><small>@${cesc(pu.displayName)} · ${sub}</small></div>${pu.mine?`<button data-reset="${cesc(pu.uid)}" data-name="${cesc(pu.displayName)}" title="Give them a new password"><svg class="ic"><use href="#i-key"></use></svg> New password</button>`:''}<button data-remove="${cesc(pu.uid)}" title="Remove from class">Remove</button></div>`;});
   _cb().innerHTML=h;document.getElementById('c-bk').onclick=cloudTeacherClasses;
   _cb().querySelectorAll('.ci-main').forEach(el=>el.onclick=()=>cloudTeacherPupil(code,(data.pupils||[]).find(x=>x.uid===el.dataset.uid)));
+  // a new password for a pupil this teacher added (pupils who made their own account ask Primary Coding League)
+  _cb().querySelectorAll('[data-reset]').forEach(b=>b.onclick=async(e)=>{e.stopPropagation();
+    const words=['apple','river','tiger','cloud','maple','rocket','pebble','comet','otter','lemon','planet','sunny','robin','kite','meadow','acorn'],a=new Uint32Array(2);crypto.getRandomValues(a);
+    const pw=await cjPrompt('New password for '+b.dataset.name+'. They\u2019ll be signed out, and their login card will show it.',words[a[0]%words.length]+(10+a[1]%90),{title:'New password',okLabel:'Set password'});
+    if(pw==null)return;if(pw.trim().length<4){toast('Passwords need at least 4 characters','#ef4444');return;}
+    try{await cloudApi('/class/reset',{token:cloudToken,code,uid:b.dataset.reset,password:pw.trim()});toast(b.dataset.name+'\u2019s new password is '+pw.trim(),'#10b981');}catch(err){cloudError(err);}});
   _cb().querySelectorAll('[data-remove]').forEach(b=>b.onclick=async(e)=>{e.stopPropagation();if(!await cjConfirm('Remove this pupil from the class? Their work stays in their own account.',{title:'Remove pupil',danger:true,okLabel:'Remove'}))return;try{await cloudApi('/class/remove',{token:cloudToken,code,uid:b.dataset.remove});cloudTeacherRoster(code);}catch(err){cloudError(err);}});
  document.getElementById('cr-send').onclick=()=>cloudTeacherSendChooser(code);
   document.getElementById('cr-showdown').onclick=()=>withCritterLab(app=>app.hostShowdown(code,data.name||'My Class'));

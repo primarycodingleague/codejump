@@ -31,6 +31,15 @@ now the separate repo `primarycodingleague/codejump-old-address`, which redirect
 CodeJump is a single-file browser game (level editor + playable platformer) for primary
 children, by Primary Coding League in partnership with Primary Coding Clubs.
 
+## Forgotten passwords (17 Dec 2026, branch `claude/forgot-password`; needs codejump-cloud v20) — Charlie: "someone can't remember their password and needs it for the coding league"; chose all three ways
+- Sign in → **Forgotten your password?** (`cloudForgotView`): pupils ask their teacher; teachers type a display name or email →
+  `/forgot` (always the same answer; says "not switched on yet" until Resend is set up); anyone stuck emails `SUPPORT_CONTACT`
+  (= POLICY_CONTACT for now). A link `?reset=<48 hex>` opens `cloudResetView` (two password boxes → `/reset` → signed in; the code
+  is taken out of the address). Teachers: optional email at sign-up (`#su-e`, teacher only) and in Settings (`#se-email`);
+  `cloudMe.email`. Roster: **New password** (`[data-reset]`, word+number suggestion, `/class/reset`) only on pupils with `mine`
+  (the teacher added them); the Remove button now says Remove. Privacy notice + Teacher Guide "Names & accounts" mention it.
+  Primary Coding League's admin page is the worker's `/admin` (ADMIN_KEY). Test: tests/forgot.test.mjs (stand-in cloud).
+
 ## Tablets (live 26 Nov 2026, CJ_VERSION 2026.11.26) — Charlie: "works really well on laptops, but on tablets it feels a bit clanky… things don't resize properly"
 - **Charlie's choices:** portrait tablets get a **Code / Run switch** (one pane at a time), not stacked panes; all three phases at once.
 - **Host:** `body.is-touch` → controls ≥44px. Short landscape = `@media (orientation:landscape) and (max-height:620px)` (Fire 8 is
